@@ -45,6 +45,7 @@ export const vaultRead = parseAbi([
   "function pendingCount() view returns (uint256)",
   "function pendingTrade(uint256 id) view returns (((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key, bool zeroForOne, uint128 amountIn, uint128 minAmountOut, uint64 createdAt, uint8 status))",
   "function limits(address token) view returns (uint128 maxPerTrade, uint128 dailyCap, uint128 approvalAbove)",
+  "function spentToday(address token) view returns (uint256)",
 ]);
 export const factoryAbi = parseAbi([
   "struct Limits { uint128 maxPerTrade; uint128 dailyCap; uint128 approvalAbove; }",
@@ -55,6 +56,14 @@ export const factoryAbi = parseAbi([
   "event VaultCreated(address indexed owner, address indexed vault, uint256 indexed agentId, string label, uint256 capital, uint256 budget, string config)",
 ]);
 const managerAbi = parseAbi(["function extsload(bytes32 slot) view returns (bytes32)"]);
+const hookRead = parseAbi([
+  "struct PoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }",
+  "function quoteFee(PoolKey key, address trader) view returns (uint24)",
+  "function isAgent(address) view returns (bool)",
+  "function liquidityCounts(PoolKey key, address trader) view returns (bool)",
+  "function poolConfig(bytes32 poolId) view returns (uint24 baseFee, uint24 identityDiscount, uint24 volumeDiscount, uint24 liquidityDiscount, uint24 minFee, uint16 defaultMaxImpactBps, uint32 minLiquidityAge, uint128 volumeThreshold, uint128 liquidityThreshold)",
+  "function stats(bytes32 poolId, address agent) view returns (uint128 volume0, uint128 liquidity, uint64 liquiditySince, uint64 cooldownUntil)",
+]);
 const Q96 = 2n ** 96n;
 const PENDING = 1; // MonetaVault.Status.Pending
 
@@ -135,6 +144,22 @@ export class Net {
         return { id: t.id, side: usdIn ? "buy" : "sell", amountIn: amount, amountUsd: usdIn ? amount : amount * price, createdAt: new Date(Number(t.createdAt) * 1000).toISOString() };
       });
     const capitalUsd = usd(usdRaw) - usd(budget);
+    // Spent today against the vault's daily caps (one per token), and the LP fee the hook charges this vault.
+    const key = { currency0: this.d.token0, currency1: this.d.token1, fee: 0x800000, tickSpacing: 60, hooks: this.d.hook };
+    const [spentUsd, spentAsset, limUsd, limAsset, cfg, feeNow, isAgent, counts, stats] = await Promise.all([
+      read<bigint>("spentToday", [this.d.mUSD]),
+      read<bigint>("spentToday", [this.asset.address]),
+      read<readonly [bigint, bigint, bigint]>("limits", [this.d.mUSD]),
+      read<readonly [bigint, bigint, bigint]>("limits", [this.asset.address]),
+      c.readContract({ address: this.d.hook, abi: hookRead, functionName: "poolConfig", args: [this.poolId] }),
+      c.readContract({ address: this.d.hook, abi: hookRead, functionName: "quoteFee", args: [key, vault] }),
+      c.readContract({ address: this.d.hook, abi: hookRead, functionName: "isAgent", args: [vault] }),
+      c.readContract({ address: this.d.hook, abi: hookRead, functionName: "liquidityCounts", args: [key, vault] }),
+      c.readContract({ address: this.d.hook, abi: hookRead, functionName: "stats", args: [this.poolId, vault] }),
+    ]);
+    const [baseFee, identityDiscount, volumeDiscount, liquidityDiscount, minFee, , , volumeThreshold] = cfg;
+    const pct = (f: number) => f / 10_000; // hundredths of a bip to percent
+    const assetUnits = (x: bigint) => Number(x) / 10 ** this.asset.decimals;
     return {
       network: this.name,
       vault,
@@ -147,6 +172,20 @@ export class Net {
       totalUsd: capitalUsd + asset * price,
       budget: { usd: usd(budget), capUsd: usd(budgetCap), maxChargePerCycleUsd: usd(maxCharge), totalChargedUsd: usd(charged) },
       pendingTrades: open,
+      today: {
+        buysUsd: usd(spentUsd),
+        buyCapUsd: usd(limUsd[1]),
+        sellsUsd: assetUnits(spentAsset) * price,
+        sellCapUsd: assetUnits(limAsset[1]) * price,
+      },
+      fee: {
+        basePct: pct(baseFee),
+        nowPct: pct(feeNow),
+        minPct: pct(minFee),
+        identity: { pct: pct(identityDiscount), applies: isAgent },
+        volume: { pct: pct(volumeDiscount), applies: stats[0] >= volumeThreshold },
+        liquidity: { pct: pct(liquidityDiscount), applies: counts },
+      },
     };
   }
 }

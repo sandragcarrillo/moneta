@@ -417,3 +417,228 @@ body > * {
     }
   }
 }
+
+/* ------------------------------------------------------------------ app shell (create, agents)
+   Replica of the Moneta app mockup: graphite, one lime accent, Space Grotesk / Inter / JetBrains Mono. Dark only. */
+@theme {
+  --color-mx-bg: #0e0f11;
+  --color-mx-card: #16181c;
+  --color-mx-line: #262a31;
+  --color-mx-edge: #2e333b;
+  --color-mx-lime: #b6f25a;
+  --color-mx-lime-2: #d4f79a;
+  --color-mx-text: #f2f2ee;
+  --color-mx-muted: #9aa0a6;
+  --color-mx-soft: #c9cdd2;
+  --color-mx-warn: #f2b45a;
+  --color-mx-bad: #ff8a7a;
+}
+@theme inline {
+  --font-grotesk: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-ui: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-jet: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+@layer components {
+  .mx {
+    color-scheme: dark;
+    background: #0e0f11;
+    color: #f2f2ee;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: normal;
+    min-height: 100dvh;
+  }
+  .mx ::selection {
+    background: #b6f25a;
+    color: #0e0f11;
+  }
+  .mx h1,
+  .mx h2,
+  .mx h3,
+  .mx .mx-head {
+    font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+    color: #f2f2ee;
+    text-wrap: balance;
+  }
+  .mx-card {
+    background: #16181c;
+    border: 1px solid #262a31;
+    border-radius: 16px;
+    padding: 22px;
+  }
+  .mx-well {
+    background: #0e0f11;
+    border: 1px solid #262a31;
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .mx-lbl {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9aa0a6;
+  }
+  .mx-mono {
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .mx-num {
+    font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .mx-link {
+    color: #b6f25a;
+    transition: color 150ms;
+  }
+  .mx-link:hover {
+    color: #d4f79a;
+  }
+  .mx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #2e333b;
+    border-radius: 999px;
+    padding: 9px 15px;
+    min-height: 44px;
+    font: 500 14px var(--font-inter), ui-sans-serif, sans-serif;
+    color: #f2f2ee;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
+  }
+  .mx-chip:hover:not(:disabled):not([data-on="true"]) {
+    border-color: #4a515b;
+  }
+  .mx-chip:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .mx-chip[data-on="true"] {
+    background: #b6f25a;
+    border-color: #b6f25a;
+    color: #0e0f11;
+  }
+  .mx-chip[data-pick="true"] {
+    background: #f2f2ee;
+    border-color: #f2f2ee;
+    color: #0e0f11;
+  }
+  .mx-chip:disabled {
+    cursor: not-allowed;
+    color: #9aa0a6;
+  }
+  .mx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #b6f25a;
+    color: #0e0f11;
+    border: 1px solid #b6f25a;
+    border-radius: 12px;
+    padding: 14px 22px;
+    min-height: 48px;
+    font: 600 15px var(--font-inter), ui-sans-serif, sans-serif;
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms, transform 120ms, opacity 150ms;
+  }
+  .mx-btn:hover:not(:disabled) {
+    background: #d4f79a;
+    border-color: #d4f79a;
+  }
+  .mx-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .mx-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .mx-btn.mx-ghost {
+    background: transparent;
+    color: #f2f2ee;
+    border-color: #2e333b;
+  }
+  .mx-btn.mx-ghost:hover:not(:disabled) {
+    background: #1d2025;
+    border-color: #4a515b;
+  }
+  .mx-btn.mx-sm {
+    min-height: 40px;
+    padding: 9px 14px;
+    font-size: 14px;
+    border-radius: 10px;
+  }
+  .mx :focus-visible {
+    outline: 2px solid #b6f25a;
+    outline-offset: 2px;
+  }
+  .mx-input {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: #f2f2ee;
+    font: 700 22px var(--font-space-grotesk), ui-sans-serif, sans-serif;
+    font-variant-numeric: tabular-nums;
+    padding: 0;
+  }
+  .mx .mx-input:focus-visible {
+    outline: none;
+  }
+  .mx-input::placeholder {
+    color: #4a515b;
+  }
+  .mx-field:focus-within {
+    border-color: #b6f25a;
+  }
+  .mx-skel {
+    background: linear-gradient(90deg, #1b1e23 0%, #23272d 50%, #1b1e23 100%);
+    background-size: 200% 100%;
+    border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mx-skel {
+    animation: shimmer 1.6s linear infinite;
+  }
+  .mx-enter {
+    animation: mx-enter 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .mx-back {
+    animation: mx-back 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .mx-step {
+    animation: mx-step 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .mx-pulse {
+    animation: mx-pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes mx-enter {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+      filter: blur(3px);
+    }
+  }
+  @keyframes mx-back {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+      filter: blur(3px);
+    }
+  }
+  @keyframes mx-step {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes mx-pulse {
+    50% {
+      box-shadow: 0 0 0 5px rgb(182 242 90 / 0.16);
+    }
+  }
+}

@@ -45,11 +45,16 @@ export interface CycleSummary {
   paidTx: string | null;
   receiptHash: string | null;
   hcs: string | null;
+  /** Sequence number of this cycle's message on the HCS topic. */
+  seq: number | null;
+  /** 1 for the agent's first cycle. */
+  number: number;
+  guardNotes: string[];
   ens: string | null;
   portfolioUsd: number | null;
 }
 
-function summarize(j: any): CycleSummary {
+function summarize(j: any, number: number): CycleSummary {
   const d = j.committee?.decision;
   return {
     at: j.snapshot?.at,
@@ -69,6 +74,9 @@ function summarize(j: any): CycleSummary {
     paidTx: j.payment?.tx ?? null,
     receiptHash: j.payment?.receiptHash ?? null,
     hcs: j.hcs?.url ?? null,
+    seq: j.hcs?.sequence ?? null,
+    number,
+    guardNotes: j.outcome?.guardNotes ?? [],
     ens: j.ens ?? null,
     portfolioUsd: j.snapshot?.portfolio?.totalUsd ?? null,
   };
@@ -77,11 +85,12 @@ function summarize(j: any): CycleSummary {
 export function cyclesOf(a: AgentRecord, limit = 10): CycleSummary[] {
   const dir = path.join(stateDirOf(a), "cycles");
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .sort()
+  const files = readdirSync(dir).sort();
+  return files
+    .map((f, i) => ({ f, n: i + 1 }))
     .reverse()
     .slice(0, limit)
-    .map((f) => summarize(JSON.parse(readFileSync(path.join(dir, f), "utf8"))));
+    .map(({ f, n }) => summarize(JSON.parse(readFileSync(path.join(dir, f), "utf8")), n));
 }
 
 function links(a: AgentRecord) {

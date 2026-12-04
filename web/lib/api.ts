@@ -52,6 +52,9 @@ export interface Cycle {
   paidTx: string | null;
   receiptHash: string | null;
   hcs: string | null;
+  seq: number | null;
+  number: number;
+  guardNotes: string[];
   ens: string | null;
   portfolioUsd: number | null;
 }
@@ -76,6 +79,15 @@ export interface LiveVault {
   totalUsd: number;
   budget: { usd: number; capUsd: number; maxChargePerCycleUsd: number; totalChargedUsd: number };
   pendingTrades: PendingTrade[];
+  today: { buysUsd: number; buyCapUsd: number; sellsUsd: number; sellCapUsd: number };
+  fee: {
+    basePct: number;
+    nowPct: number;
+    minPct: number;
+    identity: { pct: number; applies: boolean };
+    volume: { pct: number; applies: boolean };
+    liquidity: { pct: number; applies: boolean };
+  };
 }
 
 export interface Agent {
