@@ -40,6 +40,8 @@ export interface CycleSummary {
   risk: { approve: boolean; reasoning: string } | null;
   opinions: { role: string; action: string; amountUsd: number; confidence: number; reasoning: string }[];
   chargeUsd: number;
+  /** Opinions bought over x402 this cycle, each settled in HBAR on Hedera testnet. */
+  x402: { seat: string; hbar: number; usd: number; url: string }[];
   paidTx: string | null;
   receiptHash: string | null;
   hcs: string | null;
@@ -62,7 +64,8 @@ function summarize(j: any): CycleSummary {
     opinions: (j.committee?.opinions ?? [])
       .filter((o: any) => o.opinion)
       .map((o: any) => ({ role: o.role, action: o.opinion.action, amountUsd: o.opinion.amountUsd, confidence: o.opinion.confidence, reasoning: o.opinion.reasoning })),
-    chargeUsd: j.bill?.chargeUsd ?? 0,
+    chargeUsd: j.payment?.owedUsd ?? j.bill?.chargeUsd ?? 0,
+    x402: (j.committee?.purchases ?? []).map((p: any) => ({ seat: p.seat, hbar: Number(p.tinybars) / 1e8, usd: p.usd, url: p.url })),
     paidTx: j.payment?.tx ?? null,
     receiptHash: j.payment?.receiptHash ?? null,
     hcs: j.hcs?.url ?? null,

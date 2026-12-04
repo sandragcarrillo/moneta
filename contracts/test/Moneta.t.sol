@@ -73,7 +73,7 @@ contract MonetaTest is Test, Deployers {
         modifyLiquidityRouter.modifyLiquidity(poolKey, ModifyLiquidityParams(minTick, maxTick, 1000e18, 0), "");
 
         vault = new MonetaVault(
-            manager, hook, IIdentityRegistry(address(registry)), owner, agentKey, IERC20(Currency.unwrap(currency0)), treasury
+            manager, hook, IIdentityRegistry(address(registry)), owner, agentKey, IERC20(Currency.unwrap(currency0))
         );
         MockERC20(Currency.unwrap(currency0)).mint(address(vault), 1000e18);
         MockERC20(Currency.unwrap(currency1)).mint(address(vault), 1000e18);
@@ -335,14 +335,17 @@ contract MonetaTest is Test, Deployers {
         vm.stopPrank();
     }
 
-    function test_agentPaysCycleFromBudget() public {
+    function test_budgetReimbursesAgentForCycle() public {
         _budgetSetup();
         bytes32 receiptHash = keccak256("receipt");
+        uint256 before = MockERC20(Currency.unwrap(currency0)).balanceOf(agentKey);
         vm.prank(agentKey);
         vault.payCycle(0.5e18, receiptHash);
         assertEq(vault.budget(), 19.5e18);
         assertEq(vault.totalCharged(), 0.5e18);
-        assertEq(MockERC20(Currency.unwrap(currency0)).balanceOf(treasury), 0.5e18);
+        // The agent bought the opinions over x402; the budget pays it back, nothing goes to Moneta's treasury.
+        assertEq(MockERC20(Currency.unwrap(currency0)).balanceOf(agentKey) - before, 0.5e18);
+        assertEq(MockERC20(Currency.unwrap(currency0)).balanceOf(treasury), 0);
     }
 
     function test_cycleChargeCappedByOwner() public {

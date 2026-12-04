@@ -203,12 +203,13 @@ export function LastBill() {
       <p className="mt-2 text-[13px] text-ink-3">
         {c ? (
           <>
-            {latest!.name ?? latest!.label}&apos;s last cycle, {c.opinions.length} advisors plus Director{c.risk ? " and Risk" : ""}.
-            {c.paidTx && (
+            {latest!.name ?? latest!.label}&apos;s last cycle, {c.opinions.length} advisors plus Director{c.risk ? " and Risk" : ""}
+            {c.x402?.length ? `, each opinion bought over x402 in HBAR.` : "."}
+            {(c.x402?.[0]?.url ?? c.paidTx) && (
               <>
                 {" "}
-                <a href={c.paidTx} target="_blank" rel="noreferrer" className="btn-line">
-                  Payment on chain
+                <a href={c.x402?.[0]?.url ?? c.paidTx!} target="_blank" rel="noreferrer" className="btn-line">
+                  {c.x402?.length ? "A payment on HashScan" : "Payment on chain"}
                 </a>
               </>
             )}

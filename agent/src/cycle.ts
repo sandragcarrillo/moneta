@@ -43,7 +43,7 @@ if (snap.budget.usd < MIN_BUDGET_USD) {
 
 const c = await runCommittee(policy, snap, team);
 const bill = receipt(c.usage);
-const payment = await payForCycle(snap, bill);
+const payment = await payForCycle(snap, bill, c.purchases);
 for (const o of c.opinions) {
   console.log(o.opinion ? `[${o.role}] ${o.opinion.action} ${o.opinion.amountUsd} USD (confidence ${o.opinion.confidence}): ${o.opinion.reasoning}` : `[${o.role}] no opinion (model refusal)`);
 }
@@ -75,8 +75,12 @@ console.log(`\nOutcome: ${outcome.status} · ${outcome.detail}${outcome.tx ? `\n
 console.log("\nCycle receipt:");
 for (const l of bill.lines) console.log(`  ${l.seat.padEnd(13)} ${l.model.padEnd(18)} in ${String(l.inputTokens).padStart(6)}  out ${String(l.outputTokens).padStart(5)}${l.searches ? `  searches ${l.searches}` : ""}  ${l.costUsd.toFixed(4)} USD`);
 console.log(`  model cost ${bill.modelCostUsd.toFixed(4)} USD · charge ${bill.chargeUsd.toFixed(4)} USD`);
-console.log(payment.tx ? `  paid ${payment.paidUsd} USD from the operating budget to Moneta's treasury: ${payment.tx}` : `  not paid: ${payment.error ?? "empty budget"}`);
-if (payment.absorbedUsd > 0.0001) console.log(`  absorbed by Moneta (above the owner's per-cycle cap or the budget): ${payment.absorbedUsd.toFixed(4)} USD`);
+if (c.purchases.length) {
+  console.log("  bought over x402 (HBAR on Hedera testnet, Blocky402):");
+  for (const b of c.purchases) console.log(`    ${b.seat.padEnd(13)} ${(Number(b.tinybars) / 1e8).toFixed(5)} HBAR to ${b.payTo}  ${b.url}`);
+}
+console.log(payment.tx ? `  budget reimbursed the agent ${payment.paidUsd} USD of ${payment.owedUsd.toFixed(4)}: ${payment.tx}` : `  not reimbursed: ${payment.error ?? "empty budget"}`);
+if (payment.absorbedUsd > 0.0001) console.log(`  absorbed by the agent (above the owner's per-cycle cap or the budget): ${payment.absorbedUsd.toFixed(4)} USD`);
 
 const short = (s: string) => (s.length > 220 ? s.slice(0, 217) + "..." : s);
 const ensName = agentEnsName();
@@ -98,6 +102,7 @@ const entry = {
   usage: bill.lines.map((l) => ({ seat: l.seat, model: l.model, in: l.inputTokens, out: l.outputTokens, searches: l.searches })),
   costUsd: Math.round(bill.modelCostUsd * 1e4) / 1e4,
   chargeUsd: Math.round(bill.chargeUsd * 1e4) / 1e4,
+  x402: c.purchases.map((b) => ({ seat: b.seat, hbar: Number(b.tinybars) / 1e8, tx: b.tx })),
   paid: { usd: payment.paidUsd, tx: payment.tx?.split("/").pop(), receiptHash: payment.receiptHash },
   refill: refill ? { usd: refill.usd, tx: refill.tx.split("/").pop() } : null,
 };

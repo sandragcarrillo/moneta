@@ -5,12 +5,13 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { env, ASSET, STATE_DIR } from "./config.js";
+import { env, NETWORK, STATE_DIR, type Network } from "./config.js";
 import type { AdvisorRole, Policy } from "./profile.js";
 import type { Snapshot } from "./snapshot.js";
 import { forModel } from "./snapshot.js";
 import { yieldDesk, flowsDesk } from "./desks.js";
 import { seatModel, type Seat, type Tier, type Usage } from "./pricing.js";
+import { buyOpinion, teamUrl, type Purchase } from "./x402.js";
 
 const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY") });
 
@@ -36,8 +37,14 @@ const Review = z.object({
 });
 export type Review = z.infer<typeof Review>;
 
-const SYM = ASSET.symbol;
-const SHARED = `You work inside Moneta, an investment agent that manages one owner's portfolio on ${ASSET.chainName}.
+const NET_ASSET: Record<Network, { symbol: string; chainName: string }> = {
+  "hedera-testnet": { symbol: "HBAR", chainName: "Hedera" },
+  sepolia: { symbol: "ETH", chainName: "Ethereum Sepolia" },
+};
+
+function prompts(network: Network) {
+  const { symbol: SYM, chainName } = NET_ASSET[network];
+  const SHARED = `You work inside Moneta, an investment agent that manages one owner's portfolio on ${chainName}.
 The portfolio holds three things: USD (stable), ${SYM}, and committed liquidity in the Moneta USD/${SYM} Uniswap v4 pool. In the state, "asset" means ${SYM}.
 The owner's risk profile and allocation bands were set by code from a questionnaire; you decide inside them, never outside.
 Possible moves: buy (spend USD on ${SYM}), sell (sell ${SYM} for USD), add_liquidity (move realized profit into the pool as full-range liquidity, which earns fees and lowers the agent's swap fee), hold (do nothing).
@@ -55,6 +62,8 @@ const ROLES: Record<AdvisorRole, string> = {
   news: `You are News, the news advisor. Always run at least one web search before you answer; an opinion without a search is worthless to the team. Search for news from the last 72 hours that could move ${SYM}: network upgrades or outages, listings or delistings, regulation, large unlocks, macro shocks that hit crypto. Weigh source quality; ignore price predictions and promotional posts. If nothing material happened, say so and recommend hold. Name your sources briefly in the reasoning.`,
   flows: `You are Flows, the network-activity advisor. You read activity on ${SYM}'s main network (transactions per block or gas usage and fees, staking) now versus a day and a week ago. Rising real usage is mildly supportive, collapsing usage is a warning. These signals are slow; on their own they rarely justify a trade.`,
 };
+  return { SHARED, ROLES };
+}
 
 // News changes slowly and searching is the most expensive seat: reuse its opinion for NEWS_TTL_HOURS.
 const NEWS_TTL_HOURS = 12;
@@ -71,11 +80,7 @@ function writeNewsCache(opinion: Opinion) {
 
 type Ask<T> = { data: T | null; usage: Usage };
 
-async function ask<T extends z.ZodType>(seat: Seat, system: string, user: string, schema: T, opts: { webSearch?: boolean } = {}): Promise<Ask<z.infer<T>>> {
-  // MONETA_ADVISOR_MODEL swaps the model of the desk advisors (not News, Director or Risk), for comparisons.
-  const override = process.env.MONETA_ADVISOR_MODEL;
-  const tier = (process.env.MONETA_TIER as Tier) ?? "standard";
-  const model = override && !["news", "director", "risk"].includes(seat) ? override : seatModel(seat, tier);
+async function ask<T extends z.ZodType>(seat: Seat, model: string, system: string, user: string, schema: T, opts: { webSearch?: boolean } = {}): Promise<Ask<z.infer<T>>> {
   const params: Record<string, unknown> = {
     model,
     max_tokens: opts.webSearch ? 12000 : 6000,
@@ -108,6 +113,8 @@ export interface CommitteeResult {
   decision: Decision | null;
   review: Review | null;
   usage: Usage[];
+  /** Opinions bought over x402, one per seat called. Empty when the team runs in process. */
+  purchases: Purchase[];
 }
 
 function context(policy: Policy, snap: Snapshot) {
@@ -116,8 +123,67 @@ function context(policy: Policy, snap: Snapshot) {
   return { state, limits };
 }
 
+/** What a seat needs to answer: everything is text the caller already shows the models, so a seat can run anywhere. */
+export interface SeatRequest {
+  network: Network;
+  today: string;
+  state: string;
+  limits: string;
+  desk?: unknown;
+  opinions?: unknown;
+  decision?: unknown;
+}
+export interface SeatAnswer {
+  data: Opinion | Decision | Review | null;
+  usage: Usage;
+}
+
+/** Runs one seat on Claude. The x402 endpoint calls this; so does the agent when the team runs in process. */
+export async function answerSeat(seat: Seat, tier: Tier, req: SeatRequest): Promise<SeatAnswer> {
+  const { SHARED, ROLES } = prompts(req.network);
+  // MONETA_ADVISOR_MODEL swaps the model of the desk advisors (not News, Director or Risk), for comparisons.
+  const override = process.env.MONETA_ADVISOR_MODEL;
+  const model = override && !["news", "director", "risk"].includes(seat) ? override : seatModel(seat, tier);
+  if (seat === "director") {
+    return ask(
+      seat,
+      model,
+      `${SHARED}\n\nYou are the Director. The owner hired the advisors below. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.`,
+      `Current state:\n${req.state}\n\n${req.limits}\n\nAdvisors:\n${JSON.stringify(req.opinions, null, 2)}\n\nDecide this cycle's move.`,
+      Decision,
+    );
+  }
+  if (seat === "risk") {
+    return ask(
+      seat,
+      model,
+      `${SHARED}\n\nYou are Risk. You do not propose moves; you only approve or veto the Director's decision. Veto when the move breaks a band, fights the owner's profile, costs more in fees and impact than it can reasonably earn, or rests on weak reasoning. Approve otherwise.`,
+      `Current state:\n${req.state}\n\n${req.limits}\n\nDecision to review:\n${JSON.stringify(req.decision, null, 2)}`,
+      Review,
+    );
+  }
+  const extra = req.desk ? `\n\nYour desk data:\n${JSON.stringify(req.desk, null, 2)}` : "";
+  return ask(
+    seat,
+    model,
+    `${SHARED}\n\n${ROLES[seat]}`,
+    `Today is ${req.today}.\n\nCurrent state:\n${req.state}${extra}\n\n${req.limits}\n\nGive your opinion for this cycle.`,
+    Opinion,
+    { webSearch: seat === "news" },
+  );
+}
+
+/** One seat's answer: bought over x402 when the team is configured, otherwise run here. */
+async function callSeat(seat: Seat, req: SeatRequest, purchases: Purchase[]): Promise<SeatAnswer> {
+  const tier = (process.env.MONETA_TIER as Tier) ?? "standard";
+  if (!teamUrl()) return answerSeat(seat, tier, req);
+  const { data, purchase } = await buyOpinion<SeatAnswer>(seat, tier, req);
+  if (purchase) purchases.push(purchase);
+  return data;
+}
+
 /** The advisors alone, in parallel. Exported so models can be compared on the same snapshot. */
-export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorRole[]) {
+export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorRole[], purchases: Purchase[] = []) {
   const { state, limits } = context(policy, snap);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -129,21 +195,22 @@ export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorR
 
   const asks = await Promise.all(
     team.map(async (role) => {
-      const extra = desk[role] ? `\n\nYour desk data:\n${JSON.stringify(desk[role], null, 2)}` : "";
       if (role === "news") {
+        // A cached News opinion is reused, not bought again.
         const cached = readNewsCache();
         if (cached) return { role, opinion: cached, usage: { seat: role, model: "cached", inputTokens: 0, outputTokens: 0, searches: 0 } as Usage };
       }
-      const r = await ask(
-        role,
-        `${SHARED}\n\n${ROLES[role]}`,
-        `Today is ${today}.\n\nCurrent state:\n${state}${extra}\n\n${limits}\n\nGive your opinion for this cycle.`,
-        Opinion,
-        { webSearch: role === "news" },
-      );
-      // Only a searched opinion is worth reusing; one without a search is retried next cycle.
-      if (role === "news" && r.data && r.usage.searches > 0) writeNewsCache(r.data);
-      return { role, opinion: r.data, usage: r.usage };
+      try {
+        const r = await callSeat(role, { network: NETWORK, today, state, limits, desk: desk[role] }, purchases);
+        const opinion = r.data as Opinion | null;
+        // Only a searched opinion is worth reusing; one without a search is retried next cycle.
+        if (role === "news" && opinion && r.usage.searches > 0) writeNewsCache(opinion);
+        return { role, opinion, usage: r.usage };
+      } catch (e) {
+        // A seat that cannot be reached or paid sits this cycle out; the Director works with the rest.
+        console.error(`[${role}] unavailable: ${String((e as Error).message ?? e).slice(0, 200)}`);
+        return { role, opinion: null, usage: { seat: role, model: "unavailable", inputTokens: 0, outputTokens: 0, searches: 0 } as Usage };
+      }
     }),
   );
   return { opinions: asks.map(({ role, opinion }) => ({ role, opinion })), usage: asks.map((a) => a.usage) };
@@ -151,24 +218,16 @@ export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorR
 
 export async function runCommittee(policy: Policy, snap: Snapshot, team: AdvisorRole[] = policy.advisors): Promise<CommitteeResult> {
   const { state, limits } = context(policy, snap);
-  const { opinions, usage } = await runAdvisors(policy, snap, team);
+  const today = new Date().toISOString().slice(0, 10);
+  const purchases: Purchase[] = [];
+  const { opinions, usage } = await runAdvisors(policy, snap, team, purchases);
 
-  const dec = await ask(
-    "director",
-    `${SHARED}\n\nYou are the Director. The owner hired the advisors below. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.`,
-    `Current state:\n${state}\n\n${limits}\n\nAdvisors:\n${JSON.stringify(opinions, null, 2)}\n\nDecide this cycle's move.`,
-    Decision,
-  );
+  const dec = await callSeat("director", { network: NETWORK, today, state, limits, opinions }, purchases);
   usage.push(dec.usage);
-  const decision = dec.data;
-  if (!decision || decision.action === "hold") return { opinions, decision, review: null, usage };
+  const decision = dec.data as Decision | null;
+  if (!decision || decision.action === "hold") return { opinions, decision, review: null, usage, purchases };
 
-  const rev = await ask(
-    "risk",
-    `${SHARED}\n\nYou are Risk. You do not propose moves; you only approve or veto the Director's decision. Veto when the move breaks a band, fights the owner's profile, costs more in fees and impact than it can reasonably earn, or rests on weak reasoning. Approve otherwise.`,
-    `Current state:\n${state}\n\n${limits}\n\nDecision to review:\n${JSON.stringify(decision, null, 2)}`,
-    Review,
-  );
+  const rev = await callSeat("risk", { network: NETWORK, today, state, limits, decision }, purchases);
   usage.push(rev.usage);
-  return { opinions, decision, review: rev.data, usage };
+  return { opinions, decision, review: rev.data as Review | null, usage, purchases };
 }

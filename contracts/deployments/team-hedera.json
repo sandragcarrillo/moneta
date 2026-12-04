@@ -1,0 +1,34 @@
+{
+  "steady": {
+    "accountId": "0.0.11734572",
+    "evm": "0x1261e17fd4c82f0706a0048d44c8bbf0a426e1fb"
+  },
+  "trend": {
+    "accountId": "0.0.11734573",
+    "evm": "0x685d4fcccf108c8d49f28a4544ed361d0e40685b"
+  },
+  "opportunities": {
+    "accountId": "0.0.11734574",
+    "evm": "0xc784b6b92de15bc7b7dc89d8cb7e7ece93b88b1e"
+  },
+  "yield": {
+    "accountId": "0.0.11734575",
+    "evm": "0xdab997eed87275967ca21da7f5ff165c9424ee0b"
+  },
+  "news": {
+    "accountId": "0.0.11734576",
+    "evm": "0x8a4c77c0dcfea3d50cc1deaf0eea85b5169e719f"
+  },
+  "flows": {
+    "accountId": "0.0.11734577",
+    "evm": "0x15323478345fefc23dc00007f71a79612cb4e0d3"
+  },
+  "director": {
+    "accountId": "0.0.11734578",
+    "evm": "0xb2d9cba75b065de742666b5935c3d35fe4ba3101"
+  },
+  "risk": {
+    "accountId": "0.0.11734579",
+    "evm": "0xd39fe809676c238838bb45d0f7c1a401ff750902"
+  }
+}

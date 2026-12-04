@@ -22,6 +22,11 @@ import { PACES } from "./triggers.js";
 import type { AdvisorRole, Answers } from "./profile.js";
 import type { Tier } from "./pricing.js";
 import type { Pace } from "./team.js";
+import { paymentMiddleware } from "@x402/hono";
+import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
+import { ExactHederaScheme as ExactHederaServer } from "@x402/hedera/exact/server";
+import { answerSeat, type SeatRequest } from "./committee.js";
+import { FACILITATOR_URL, HBAR, SEATS, TIERS, X402_NETWORK, hbarUsd, seatPriceTinybars, seatPriceUsd, teamAccounts } from "./x402.js";
 
 restoreSeed();
 const PORT = Number(process.env.PORT ?? 8790);
@@ -192,6 +197,57 @@ app.post("/api/profile", async (c) => c.json(profileFor((await c.req.json()) as 
 app.post("/api/prepare", async (c) => c.json(await prepareCreate((await c.req.json()) as CreateRequest)));
 app.post("/api/agents/sync", async (c) => c.json(toJson(await syncOnce())));
 app.get("/api/paces", (c) => c.json(PACES));
+
+// ---------------------------------------------------------------- the investment team, sold per opinion over x402
+// POST /team/<tier>/<seat> answers one seat for one cycle. Unpaid requests get 402 with the price in HBAR; the
+// Blocky402 facilitator settles on Hedera testnet after the seat answers (a seat that fails is not charged).
+const seatAccounts = teamAccounts();
+const teamRoutes = Object.fromEntries(
+  TIERS.flatMap((tier) =>
+    SEATS.filter((seat) => seatAccounts[seat]).map((seat) => [
+      `POST /team/${tier}/${seat}`,
+      {
+        accepts: {
+          scheme: "exact",
+          network: X402_NETWORK,
+          payTo: seatAccounts[seat]!.accountId,
+          price: async () => ({ amount: (await seatPriceTinybars(seat, tier)).toString(), asset: HBAR }),
+          maxTimeoutSeconds: 300,
+        },
+        description: `Moneta ${seat}: one opinion for one cycle (${tier} team)`,
+        mimeType: "application/json",
+      },
+    ]),
+  ),
+);
+if (Object.keys(teamRoutes).length) {
+  const x402 = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register("hedera:*", new ExactHederaServer());
+  app.use("/team/*", paymentMiddleware(teamRoutes as Parameters<typeof paymentMiddleware>[0], x402));
+}
+app.get("/team", async (c) => {
+  const usd = await hbarUsd();
+  return c.json({
+    network: X402_NETWORK,
+    facilitator: FACILITATOR_URL,
+    hbarUsd: usd,
+    seats: SEATS.map((seat) => ({
+      seat,
+      payTo: seatAccounts[seat]?.accountId ?? null,
+      price: Object.fromEntries(TIERS.map((tier) => [tier, { usd: seatPriceUsd(seat, tier), hbar: seatPriceUsd(seat, tier) / usd }])),
+    })),
+  });
+});
+app.post("/team/:tier/:seat", async (c) => {
+  const tier = c.req.param("tier") as (typeof TIERS)[number];
+  const seat = c.req.param("seat") as (typeof SEATS)[number];
+  if (!TIERS.includes(tier) || !SEATS.includes(seat)) return c.json({ error: "unknown seat" }, 404);
+  const req = (await c.req.json()) as SeatRequest;
+  if (!NETWORKS.includes(req.network) || typeof req.state !== "string" || typeof req.limits !== "string") return c.json({ error: "bad request" }, 400);
+  const answer = await answerSeat(seat, tier, req);
+  // No answer, no charge: a 5xx keeps the facilitator from settling.
+  if (!answer.data) return c.json({ error: "the seat did not answer", usage: answer.usage }, 502);
+  return c.json(answer);
+});
 
 app.all("/mcp", async (c) => {
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

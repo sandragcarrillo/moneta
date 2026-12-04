@@ -91,7 +91,6 @@ contract MonetaFactoryTest is Test, Deployers {
 
         assertEq(v.owner(), user);
         assertEq(v.agent(), runner);
-        assertEq(v.treasury(), treasury);
         assertEq(address(v.budgetToken()), address(usd));
         assertEq(v.budget(), 20e18);
         assertEq(v.budgetCap(), 50e18);

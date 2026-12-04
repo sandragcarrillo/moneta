@@ -101,6 +101,23 @@ export function Acta({ cycle, network, compact = false }: { cycle: Cycle; networ
         </div>
       )}
 
+      {cycle.x402?.length > 0 && (
+        <div className="mx-5 mb-5 md:mx-6">
+          <p className="label">Bought per opinion over x402, in HBAR on Hedera</p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {cycle.x402.map((p) => (
+              <li key={p.seat}>
+                <a href={p.url} target="_blank" rel="noreferrer" className="chip gap-1.5 hover:text-verdigris" title={`${usd(p.usd, 4)} USD`}>
+                  <span className="capitalize">{p.seat}</span>
+                  <span className="num text-ink-3">{p.hbar < 0.1 ? p.hbar.toFixed(4) : p.hbar.toFixed(2)} HBAR</span>
+                  <ArrowUpRight size={11} aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t rule bg-paper-2 px-5 py-3 text-[12.5px] text-ink-3 md:px-6">
         <span>
           Cost <span className="num text-ink-2">{usd(cycle.chargeUsd, 4)} USD</span>
@@ -108,7 +125,7 @@ export function Acta({ cycle, network, compact = false }: { cycle: Cycle; networ
         {cycle.detail && <span className="text-ink-2">{cycle.detail}</span>}
         <span className="ml-auto flex flex-wrap gap-x-4 gap-y-1">
           {cycle.tx && <Proof href={cycle.tx}>Trade</Proof>}
-          {cycle.paidTx && <Proof href={cycle.paidTx}>Payment</Proof>}
+          {cycle.paidTx && <Proof href={cycle.paidTx}>{cycle.x402?.length ? "Budget reimbursement" : "Payment"}</Proof>}
           {cycle.hcs && <Proof href={cycle.hcs}>Hedera log</Proof>}
           {cycle.ens && <Proof href={cycle.ens}>ENS record</Proof>}
         </span>

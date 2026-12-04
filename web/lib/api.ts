@@ -47,6 +47,8 @@ export interface Cycle {
   risk: { approve: boolean; reasoning: string } | null;
   opinions: Opinion[];
   chargeUsd: number;
+  /** Opinions bought over x402 this cycle, each settled in HBAR on Hedera testnet. */
+  x402: { seat: string; hbar: number; usd: number; url: string }[];
   paidTx: string | null;
   receiptHash: string | null;
   hcs: string | null;

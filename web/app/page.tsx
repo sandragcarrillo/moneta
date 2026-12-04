@@ -23,10 +23,10 @@ export default function Home() {
           <div className="rise">
             <p className="eyebrow">Investor agents on Uniswap v4</p>
             <h1 className="display mt-6 text-[clamp(3rem,5.3vw,5.4rem)]">
-              An investor agent that answers <span className="text-verdigris">to a committee.</span>
+              Get your own <span className="text-verdigris">investment team.</span>
             </h1>
             <p className="mt-7 max-w-[33rem] text-[17.5px] leading-relaxed text-ink-2">
-              Answer five questions. Moneta gives your agent a vault, a team of AI advisors it pays per use and a name on ENS. You keep the keys and the limits.
+              Answer five questions and Moneta puts a team to work on your money. Six AI advisors debate every move, a Director decides and an agent makes the trade, inside limits your vault enforces. You keep the keys.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-6">
               <Link href="/create" className="btn-ink h-12 pl-6 pr-4 text-[15px]">

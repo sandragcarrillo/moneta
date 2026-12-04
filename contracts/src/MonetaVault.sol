@@ -62,7 +62,6 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     MonetaHook public immutable hook;
     IIdentityRegistry public immutable identityRegistry;
     IERC20 public immutable budgetToken;
-    address public immutable treasury;
 
     address public owner;
     address public agent;
@@ -130,11 +129,9 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         IIdentityRegistry _identityRegistry,
         address _owner,
         address _agent,
-        IERC20 _budgetToken,
-        address _treasury
+        IERC20 _budgetToken
     ) {
         budgetToken = _budgetToken;
-        treasury = _treasury;
         poolManager = _poolManager;
         hook = _hook;
         identityRegistry = _identityRegistry;
@@ -265,13 +262,15 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         pendingId = type(uint256).max;
     }
 
-    /// @notice Pay Moneta for one cycle out of the operating budget. `receiptHash` commits to the usage receipt.
+    /// @notice Reimburse the agent, out of the operating budget, for the opinions it bought this cycle. The agent pays
+    ///         each seat of its investment team per call over x402; `receiptHash` commits to that cycle's receipt,
+    ///         which lists every x402 settlement. The owner's caps bound what one cycle can take.
     function payCycle(uint256 amount, bytes32 receiptHash) external onlyAgent {
         if (amount > maxChargePerCycle) revert ExceedsMaxCharge(amount, maxChargePerCycle);
         if (amount > budget) revert ExceedsBudget(amount, budget);
         budget -= amount;
         totalCharged += amount;
-        budgetToken.safeTransfer(treasury, amount);
+        budgetToken.safeTransfer(msg.sender, amount);
         emit CyclePaid(amount, receiptHash, budget);
     }
 

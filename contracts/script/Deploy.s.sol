@@ -147,7 +147,7 @@ contract Deploy is Script {
 
         // The owner's portfolio: 5,000 USD in cash and ~1,000 USD in the asset. Limits get replaced by the profile.
         MonetaVault vault = new MonetaVault(
-            n.manager, hook, IIdentityRegistry(IDENTITY_REGISTRY), me, agent, IERC20(address(n.musd)), vm.envOr("TREASURY_ADDRESS", me)
+            n.manager, hook, IIdentityRegistry(IDENTITY_REGISTRY), me, agent, IERC20(address(n.musd))
         );
         n.musd.mint(address(vault), 5_000 * 10 ** USD_DECIMALS);
         n.asset.mint(address(vault), _assetFor(n, 1_000));

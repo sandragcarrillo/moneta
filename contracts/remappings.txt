@@ -5,3 +5,6 @@ forge-std/=lib/forge-std/src/
 @openzeppelin/contracts/=lib/uniswap-hooks/lib/openzeppelin-contracts/contracts/
 solmate/=lib/uniswap-hooks/lib/v4-core/lib/solmate/
 v4-core/=lib/uniswap-hooks/lib/v4-core/src/
+ETHFALCON/=lib/ETHFALCON/src/
+InterfaceVerifier/=lib/ETHFALCON/lib/InterfaceVerifier/src/
+sstore2/=lib/ETHFALCON/lib/sstore2/contracts/

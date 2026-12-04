@@ -91,7 +91,7 @@ contract MonetaFactory {
         if (bytes(label).length == 0) revert EmptyLabel();
         if (budget > terms.budgetCap) revert BudgetAboveCap(budget, terms.budgetCap);
 
-        vault = new MonetaVault(poolManager, hook, identityRegistry, address(this), runner, usd, treasury);
+        vault = new MonetaVault(poolManager, hook, identityRegistry, address(this), runner, usd);
         if (creationFee > 0) usd.safeTransferFrom(msg.sender, treasury, creationFee);
         usd.safeTransferFrom(msg.sender, address(vault), capital + budget);
 

@@ -54,7 +54,7 @@ contract DeployVault is Script {
             : FullMath.mulDiv(FullMath.mulDiv(1_000 * usd, Q96, sqrtP), Q96, sqrtP);
 
         vm.startBroadcast(pk);
-        MonetaVault vault = new MonetaVault(manager, hook, IIdentityRegistry(registry), me, agent, IERC20(musd), treasury);
+        MonetaVault vault = new MonetaVault(manager, hook, IIdentityRegistry(registry), me, agent, IERC20(musd));
         MockERC20(musd).mint(address(vault), 5_020 * usd);
         MockERC20(asset).mint(address(vault), assetPer1kUsd);
         vault.setPoolAllowed(key, true);

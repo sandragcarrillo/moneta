@@ -17,6 +17,12 @@
   "previousVaults": [
     "0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8"
   ],
-  "factory": "0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A",
-  "factoryBlock": 12271262
+  "factory": "0x8727A31c2Ae02A25a8B1aA6152e06621B26ACCC8",
+  "factoryBlock": 12271759,
+  "previousFactories": [
+    {
+      "factory": "0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A",
+      "factoryBlock": 12271262
+    }
+  ]
 }

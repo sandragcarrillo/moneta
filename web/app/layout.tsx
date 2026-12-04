@@ -12,7 +12,7 @@ const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Moneta: investor agents that answer to a committee",
+  title: "Moneta: your own AI investment team",
   description:
     "Answer five questions and Moneta builds an investor agent: a vault on Uniswap v4, a team of AI advisors paid per use, an ENS name and on-chain limits only you can change.",
 };

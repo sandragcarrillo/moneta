@@ -16,7 +16,9 @@
     "typecheck": "tsc -p .",
     "sync": "tsx src/agents.ts",
     "server": "tsx src/server.ts",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "team:accounts": "tsx src/team-accounts.ts",
+    "team:check": "tsx src/team-check.ts"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +30,11 @@
     "@hashgraph/sdk": "^2.81.0",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@noble/post-quantum": "0.7.1",
+    "@x402/core": "2.33.0",
+    "@x402/fetch": "2.33.0",
+    "@x402/hedera": "2.33.0",
+    "@x402/hono": "2.33.0",
     "dotenv": "^18.0.10",
     "hono": "^4.13.23",
     "viem": "^2.58.10",
