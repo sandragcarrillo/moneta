@@ -1,0 +1,38 @@
+{
+  "answers": {
+    "horizon": "over_2_years",
+    "drop20": "wait",
+    "experience": "some",
+    "goal": "grow_steadily",
+    "shareOfSavings": "about_half"
+  },
+  "policy": {
+    "profile": "moderate",
+    "score": 6,
+    "assetBand": [
+      0.25,
+      0.55
+    ],
+    "lpBand": [
+      0.1,
+      0.4
+    ],
+    "maxTradeUsd": 250,
+    "dailyCapUsd": 800,
+    "approvalAboveUsd": 150,
+    "maxImpactBps": 60,
+    "advisors": [
+      "steady",
+      "trend",
+      "yield",
+      "news"
+    ]
+  },
+  "priceAtApply": 0.048494701764277615,
+  "appliedAt": "2026-12-04T18:04:11.041Z",
+  "txs": [
+    "https://hashscan.io/testnet/transaction/0x27191fa6d57c980e2aff9539e1f292f509a9af0697bf948292927ccb7fb1cba5",
+    "https://hashscan.io/testnet/transaction/0x621e7aaa8fa15c271ab2545bdeca41d2871c261229fafb0c5c68075b2606bc00",
+    "https://hashscan.io/testnet/transaction/0xb41a84cb2a914872b93d32a3a65cdfcaf3ccdc7fad050a69c58f2b61c75d1238"
+  ]
+}

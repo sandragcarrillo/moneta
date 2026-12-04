@@ -1,0 +1,35 @@
+{
+  "answers": {
+    "horizon": "over_2_years",
+    "drop20": "buy_more",
+    "experience": "a_lot",
+    "goal": "grow_fast",
+    "shareOfSavings": "small"
+  },
+  "policy": {
+    "profile": "aggressive",
+    "score": 10,
+    "assetBand": [
+      0.45,
+      0.8
+    ],
+    "lpBand": [
+      0,
+      0.3
+    ],
+    "maxTradeUsd": 500,
+    "dailyCapUsd": 2000,
+    "approvalAboveUsd": 300,
+    "maxImpactBps": 100,
+    "advisors": [
+      "steady",
+      "trend",
+      "opportunities",
+      "yield",
+      "news",
+      "flows"
+    ]
+  },
+  "appliedAt": "2026-12-04T19:10:13.364Z",
+  "source": "https://sepolia.etherscan.io/tx/0x550489ce9e1191d9d4bd89833e502464912c37a45d9dabc83afb063eba342f66"
+}

@@ -92,12 +92,22 @@ async function hederaFlows() {
 const ETH_MAINNET_RPC = "https://ethereum-rpc.publicnode.com";
 
 async function feeHistory(newest: string) {
+  try {
+    return await feeHistoryOrThrow(newest);
+  } catch {
+    return null; // public RPCs refuse archive ranges at times; the advisor gets what is available
+  }
+}
+
+async function feeHistoryOrThrow(newest: string) {
   const res = await fetch(ETH_MAINNET_RPC, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_feeHistory", params: ["0x64", newest, []] }),
   });
-  const r = ((await res.json()) as { result: { oldestBlock: string; baseFeePerGas: string[]; gasUsedRatio: number[] } }).result;
+  const body = (await res.json()) as { result?: { oldestBlock: string; baseFeePerGas: string[]; gasUsedRatio: number[] }; error?: { message: string } };
+  const r = body.result;
+  if (!r) throw new Error(body.error?.message ?? "no result");
   const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
   return {
     newest: Number(r.oldestBlock) + r.gasUsedRatio.length,
@@ -107,7 +117,7 @@ async function feeHistory(newest: string) {
 }
 
 async function ethereumFlows() {
-  const now = await feeHistory("latest");
+  const now = await feeHistoryOrThrow("latest");
   const blocksPerDay = 7200;
   const [day, week] = await Promise.all([
     feeHistory(`0x${(now.newest - blocksPerDay).toString(16)}`),
@@ -115,8 +125,8 @@ async function ethereumFlows() {
   ]);
   return {
     network: "Ethereum mainnet",
-    baseFeeGwei: { now: now.baseFeeGwei, dayAgo: day.baseFeeGwei, weekAgo: week.baseFeeGwei },
-    blockFullness: { now: now.gasUsedRatio, dayAgo: day.gasUsedRatio, weekAgo: week.gasUsedRatio },
+    baseFeeGwei: { now: now.baseFeeGwei, dayAgo: day?.baseFeeGwei ?? "unavailable", weekAgo: week?.baseFeeGwei ?? "unavailable" },
+    blockFullness: { now: now.gasUsedRatio, dayAgo: day?.gasUsedRatio ?? "unavailable", weekAgo: week?.gasUsedRatio ?? "unavailable" },
     source: "Ethereum mainnet eth_feeHistory, 100 blocks per sample",
   };
 }

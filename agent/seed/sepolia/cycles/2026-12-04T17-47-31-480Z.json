@@ -1,0 +1,122 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T17:47:31.480Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1550.61,
+      "marketUsdPerAsset": 1550.61,
+      "deviationPct": 0,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1558.36
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1569.17
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1613.38
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1685.41623272
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1662.87853285
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 5000,
+      "asset": 0.6449074880208434,
+      "assetUsd": 999.9999999999999,
+      "lpUsd": 0,
+      "totalUsd": 6000,
+      "shares": {
+        "usd": 0.8333333333333334,
+        "asset": 0.16666666666666666,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 6000,
+      "profitUsd": 0,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 49999.9999995,
+      "maxTradeForImpactUsd": 134.7981052300538,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 0,
+      "assetMaxTradeUsd": 249.99999999999997
+    },
+    "pendingApprovals": 0
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 130,
+          "confidence": 0.7,
+          "reasoning": "ETH is 16.7% of the portfolio, below the 25% floor of the band, so a rebalancing buy is warranted even though the price has drifted down over the past three days. The trade is kept at 130 USD so it stays under the pool's 135 USD price-impact limit and the 150 USD approval threshold, and the 20 bps fee is small next to the band correction. The LP share is also below its band, but there is no realized profit to move into the pool yet."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 130,
+          "confidence": 0.55,
+          "reasoning": "ETH is in a clear downtrend, down about 3.9% over 24 hours and 8% over 3 days, so the trend view alone would not add ETH. However, ETH is only 16.7% of the portfolio, below the 25% minimum of the moderate band. A small buy of 130 USD starts closing that gap while staying under the pool impact limit and the approval threshold, without leaning hard into a falling market."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy",
+      "amountUsd": 130,
+      "confidence": 0.7,
+      "reasoning": "ETH is 16.7% of the portfolio, below the 25% floor of the moderate band, so a rebalancing buy is required even though the price has fallen about 8% over three days. 130 USD stays under the 135 USD pool impact limit and the 150 USD approval threshold, and it closes the gap in small steps instead of leaning hard into a falling market. The LP share is also below its band, but there is no realized profit to move into the pool, so nothing goes there yet.",
+      "followed": [
+        "steady",
+        "trend"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "ETH sits at 16.7%, below the moderate profile's 25% floor, so a buy moves the portfolio back toward its band. At 130 USD it stays under the 135 USD impact limit, the 150 USD approval threshold and the daily cap, costs about 0.26 USD in fees, and enters a falling market in small steps."
+    }
+  },
+  "outcome": {
+    "status": "executed",
+    "tx": "https://sepolia.etherscan.io/tx/0xaac883e01316599028875f22da34a6e7809044cc058e65e934d50bbc617fd6df",
+    "detail": "bought 130 USD of ETH, received 0.0835 ETH",
+    "guardNotes": []
+  },
+  "hcs": null
+}

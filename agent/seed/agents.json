@@ -1,0 +1,62 @@
+[
+  {
+    "name": "demo.moneta.eth",
+    "label": "demo",
+    "network": "sepolia",
+    "vault": "0xf8eDf447dE2538322f1067F667d6Ca3005DD6837",
+    "agentId": 11633,
+    "owner": "0x70255587AcCA53FD93Cf62A5D7383e4B52A2Ac17",
+    "createdAt": "2026-12-04T19:10:13.364Z",
+    "tx": "https://sepolia.etherscan.io/tx/0x550489ce9e1191d9d4bd89833e502464912c37a45d9dabc83afb063eba342f66",
+    "config": {
+      "v": 1,
+      "answers": {
+        "horizon": "over_2_years",
+        "drop20": "buy_more",
+        "experience": "a_lot",
+        "goal": "grow_fast",
+        "shareOfSavings": "small"
+      },
+      "profile": "aggressive",
+      "team": [
+        "steady",
+        "trend",
+        "opportunities",
+        "yield",
+        "news",
+        "flows"
+      ],
+      "tier": "standard",
+      "pace": "normal"
+    }
+  },
+  {
+    "name": "hbar-demo.moneta.eth",
+    "label": "hbar-demo",
+    "network": "hedera-testnet",
+    "vault": "0x93b4d8aB0F5e57a1EdAbc756528c32450e48Ff79",
+    "agentId": 270,
+    "owner": "0x70255587AcCA53FD93Cf62A5D7383e4B52A2Ac17",
+    "createdAt": "2026-12-04T19:18:19.870Z",
+    "tx": "https://hashscan.io/testnet/transaction/0x5489e05d173324498f61d1a0d60c4e899208cd084e14a11bc6dcdc96da57e1b4",
+    "config": {
+      "v": 1,
+      "answers": {
+        "horizon": "over_2_years",
+        "drop20": "wait",
+        "experience": "some",
+        "goal": "grow_steadily",
+        "shareOfSavings": "about_half"
+      },
+      "profile": "moderate",
+      "team": [
+        "steady",
+        "trend",
+        "yield",
+        "news"
+      ],
+      "tier": "standard",
+      "pace": "normal"
+    }
+  }
+]

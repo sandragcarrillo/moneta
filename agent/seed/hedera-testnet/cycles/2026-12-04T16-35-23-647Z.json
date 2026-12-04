@@ -1,0 +1,126 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T16:35:23.647Z",
+    "profile": "moderado",
+    "bands": {
+      "hbar": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerHbar": 0.048034333333333325,
+      "marketUsdPerHbar": 0.04803433333333333,
+      "deviationPct": -1.444569628093911e-14,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerHbar": 0.048204666666666666
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerHbar": 0.04881233333333333
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerHbar": 0.051032666666666664
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerHbar": 0.05192666666666667
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerHbar": 0.05333466666666666
+        }
+      ],
+      "source": "Hedera mirror node /network/exchangerate"
+    },
+    "portfolio": {
+      "usd": 4950,
+      "hbar": 20199.50044927,
+      "hbarUsd": 970.2695377470513,
+      "lpUsd": 0,
+      "totalUsd": 5920.269537747052,
+      "shares": {
+        "usd": 0.836110580513149,
+        "hbar": 0.16388941948685087,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5920.269537747052,
+      "profitUsd": 0,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 43833.47275,
+      "maxTradeForImpactUsd": 118.17338144824565,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 50,
+      "hbarMaxTradeUsd": 249.99999999973198
+    },
+    "pendingApprovals": 1
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "estable",
+        "opinion": {
+          "action": "comprar_hbar",
+          "amountUsd": 110,
+          "confidence": 0.7,
+          "reasoning": "La parte en HBAR está en 16,4%, por debajo del mínimo de 25% de la banda, así que corresponde reequilibrar comprando. Uso 110 USD para quedar bajo el límite de impacto del pool (118 USD) y bajo el umbral de aprobación, sin tocar demasiado el colchón en USD. El precio viene bajando en la semana, por eso prefiero acercarme a la banda en pasos pequeños en lugar de una compra grande."
+        }
+      },
+      {
+        "role": "tendencia",
+        "opinion": {
+          "action": "mantener",
+          "amountUsd": 0,
+          "confidence": 0.65,
+          "reasoning": "HBAR viene en una caída clara: baja cerca de 5,9% en 24 horas, 7,5% en tres días y casi 10% en la semana, y sigue bajando en la última hora. Por eso no conviene comprar ahora, aunque la parte en HBAR (16%) está por debajo del mínimo de la banda (25%). Cuando el precio deje de caer, la compra para volver a la banda puede hacerse en tramos menores a 118 USD. No hay ganancia para pasar al pool."
+        }
+      }
+    ],
+    "decision": {
+      "action": "comprar_hbar",
+      "amountUsd": 110,
+      "confidence": 0.68,
+      "reasoning": "La parte en HBAR está en 16,4%, fuera de la banda mínima de 25% del perfil moderado, y mantenerse fuera de la banda no es una opción neutral. Compro 110 USD, por debajo del límite de impacto del pool y del umbral de aprobación, para acercarme a la banda en un paso chico. Tomo en cuenta la caída que señala tendencia, y por eso no compro más ni todo de una vez.",
+      "followed": [
+        "estable",
+        "tendencia"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "La parte en HBAR está en 16,4%, por debajo del mínimo de 25% de la banda del perfil moderado, y comprar 110 USD acerca la cartera a esa banda sin romper ningún límite: queda bajo el impacto máximo del pool (118 USD), bajo el umbral de aprobación (150 USD) y lleva el gasto del día a 160 de 800 USD. El costo es bajo, unos 0,22 USD de comisión, y el paso chico es prudente frente a la caída de alrededor de 10% en la semana, aunque conviene revisar que la aprobación pendiente no sea otra compra que sume a esta."
+    }
+  },
+  "outcome": {
+    "status": "ejecutada",
+    "tx": "https://hashscan.io/testnet/transaction/0x160a763faa5aa4b116a02979f2a33341e238cda0c4f7cf9f473e4bcbe6c9d682",
+    "detail": "compró 110 USD en HBAR, recibió 2279.74 HBAR",
+    "guardNotes": []
+  },
+  "hcs": {
+    "topicId": "0.0.11731355",
+    "sequence": 2,
+    "url": "https://hashscan.io/testnet/topic/0.0.11731355"
+  }
+}

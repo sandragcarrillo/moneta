@@ -1,0 +1,38 @@
+{
+  "answers": {
+    "horizon": "over_2_years",
+    "drop20": "wait",
+    "experience": "some",
+    "goal": "grow_steadily",
+    "shareOfSavings": "about_half"
+  },
+  "policy": {
+    "profile": "moderate",
+    "score": 6,
+    "assetBand": [
+      0.25,
+      0.55
+    ],
+    "lpBand": [
+      0.1,
+      0.4
+    ],
+    "maxTradeUsd": 250,
+    "dailyCapUsd": 800,
+    "approvalAboveUsd": 150,
+    "maxImpactBps": 60,
+    "advisors": [
+      "steady",
+      "trend",
+      "yield",
+      "news"
+    ]
+  },
+  "priceAtApply": 1558.6674858930342,
+  "appliedAt": "2026-12-04T18:04:49.355Z",
+  "txs": [
+    "https://sepolia.etherscan.io/tx/0x4abdbce247d8f15b9421f9d39ea2cc96b9e2560f278826c5dbc8d0d16a5cbeac",
+    "https://sepolia.etherscan.io/tx/0xc37fad403e045387190b06bee07ae887817b4e6a0f20ae99cc8cb2d670e58175",
+    "https://sepolia.etherscan.io/tx/0x17e5152b7dc1d1a9351580c989cbd57721ba3dd23a5edc71ce3782fa82294e37"
+  ]
+}

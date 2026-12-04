@@ -1,0 +1,8 @@
+.env
+.env.*
+**/node_modules
+agent/state
+contracts/out
+contracts/cache
+contracts/broadcast
+.git

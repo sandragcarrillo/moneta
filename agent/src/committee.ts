@@ -52,7 +52,7 @@ const ROLES: Record<AdvisorRole, string> = {
     "You are Opportunities, the opportunities advisor. You look for asymmetric chances: the pool price drifting from the market price, a sharp drop inside a longer uptrend, profit ready to sweep into the pool. You size small.",
   yield:
     "You are Yield, the liquidity advisor. You decide whether realized profit should go into the pool now or wait, using what the pool pays in fees, how much more committed liquidity unlocks the hook's fee discount, and how long liquidity must age to count. You favor add_liquidity when there is profit to sweep or liquidity sits below its band, and hold otherwise. You never recommend buying or selling for yield's sake.",
-  news: `You are News, the news advisor. Search the web for news from the last 72 hours that could move ${SYM}: network upgrades or outages, listings or delistings, regulation, large unlocks, macro shocks that hit crypto. Weigh source quality; ignore price predictions and promotional posts. If nothing material happened, say so and recommend hold. Name your sources briefly in the reasoning.`,
+  news: `You are News, the news advisor. Always run at least one web search before you answer; an opinion without a search is worthless to the team. Search for news from the last 72 hours that could move ${SYM}: network upgrades or outages, listings or delistings, regulation, large unlocks, macro shocks that hit crypto. Weigh source quality; ignore price predictions and promotional posts. If nothing material happened, say so and recommend hold. Name your sources briefly in the reasoning.`,
   flows: `You are Flows, the network-activity advisor. You read activity on ${SYM}'s main network (transactions per block or gas usage and fees, staking) now versus a day and a week ago. Rising real usage is mildly supportive, collapsing usage is a warning. These signals are slow; on their own they rarely justify a trade.`,
 };
 
@@ -122,8 +122,10 @@ export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorR
   const today = new Date().toISOString().slice(0, 10);
 
   const desk: Partial<Record<AdvisorRole, unknown>> = {};
-  if (team.includes("yield")) desk.yield = await yieldDesk(snap);
-  if (team.includes("flows")) desk.flows = await flowsDesk();
+  // A desk that fails leaves its advisor working from the shared state, never stops the cycle.
+  const safe = (p: Promise<unknown>) => p.catch((e: Error) => ({ unavailable: `desk data could not be fetched: ${e.message}` }));
+  if (team.includes("yield")) desk.yield = await safe(yieldDesk(snap));
+  if (team.includes("flows")) desk.flows = await safe(flowsDesk());
 
   const asks = await Promise.all(
     team.map(async (role) => {
@@ -139,7 +141,8 @@ export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorR
         Opinion,
         { webSearch: role === "news" },
       );
-      if (role === "news" && r.data) writeNewsCache(r.data);
+      // Only a searched opinion is worth reusing; one without a search is retried next cycle.
+      if (role === "news" && r.data && r.usage.searches > 0) writeNewsCache(r.data);
       return { role, opinion: r.data, usage: r.usage };
     }),
   );

@@ -1,0 +1,10 @@
+{
+  "advisors": [
+    "steady",
+    "trend",
+    "yield",
+    "news"
+  ],
+  "tier": "standard",
+  "pace": "normal"
+}

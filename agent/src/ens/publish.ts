@@ -4,6 +4,7 @@ import { readEnsState, ROOT_NAME, CYCLE_KEY, ENS, abi, dns, sepoliaClient, sepol
 
 /** The agent's ENS name, from the setup state (null until npm run ens:setup has run). */
 export function agentEnsName(): string | null {
+  if (process.env.MONETA_ENS_NAME !== undefined) return process.env.MONETA_ENS_NAME || null; // runner-set; empty = no name yet
   const label = Object.keys(readEnsState().agents)[0];
   return label ? `${label}.${ROOT_NAME}` : null;
 }

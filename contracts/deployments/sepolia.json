@@ -16,5 +16,7 @@
   "treasury": "0xAaab63D36a92410A934F44D2B3f3d5e27eF339bc",
   "previousVaults": [
     "0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8"
-  ]
+  ],
+  "factory": "0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A",
+  "factoryBlock": 12271262
 }

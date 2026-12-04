@@ -1,0 +1,264 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T18:11:22.319Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1558.6674858930342,
+      "marketUsdPerAsset": 1547.43181001,
+      "deviationPct": 0.7260853635263974,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1558.36
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1569.17
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1596.71
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1685.41623272
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1662.87853285
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 4989.78,
+      "asset": 0.6415736576599108,
+      "assetUsd": 992.7914863274118,
+      "lpUsd": 0,
+      "totalUsd": 5982.571486327412,
+      "shares": {
+        "usd": 0.8340527165289473,
+        "asset": 0.16594728347105267,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5982.569218740384,
+      "profitUsd": 0.0022675870277453214,
+      "sweptUsd": 0,
+      "sweepableUsd": 0.0022675870277453214
+    },
+    "pool": {
+      "depthUsdPerSide": 50129.7399995,
+      "maxTradeForImpactUsd": 135.14787935350824,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 0,
+      "assetMaxTradeUsd": 250.00000000000003
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 30.113989,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0.106011
+    }
+  },
+  "team": {
+    "advisors": [
+      "steady",
+      "trend",
+      "yield",
+      "news"
+    ],
+    "tier": "standard",
+    "pace": "normal"
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 120,
+          "confidence": 0.6,
+          "reasoning": "ETH is at 16.6% of the portfolio, below the 25% to 55% band, so a buy is a rebalance and not a new bet. I am keeping the size at 120 USD, under the 135 USD pool impact limit and the 150 USD approval threshold, and the ETH price is down from last week, which makes the entry reasonable."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "ETH is down about 3% over 24 hours and about 8% over 3 days, a clear downtrend rather than noise, so I would not add ETH into it now even though the asset share sits below its band. Realized profit is about 0.002 USD, too small to move into the pool, so holding is the right call this cycle."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.85,
+          "reasoning": "Realized profit is only about $0.002, far too small to be worth sweeping into the pool, and the agent has no existing liquidity. Adding the roughly $501 needed to unlock the fee discount would mean moving capital that is not profit, so I would not do that for yield's sake."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "[from 2026-12-04T18:06:35.093Z] The only material item I found in the last 72 hours is the Glamsterdam upgrade schedule (CoinMarketCap summary, 3 Dec). It has a Hoodi testnet run on 15 Dec and a mainnet target of 26 Jan 2027. That is a scheduled event, not a shock. I found no outage, delisting, regulatory action or large unlock. ETH is down about 9% in 72 hours with no clear catalyst, so there is no news basis to buy or sell. Hold."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy",
+      "amountUsd": 100,
+      "confidence": 0.55,
+      "reasoning": "ETH is 16.6% of the portfolio, well below the 25% floor of the moderate band, so a small step back toward the band is a rebalance, not a bet on direction. The downtrend and the pool trading about 0.7% above market argue for caution, so I am using a 100 USD buy, below the impact limit and the approval threshold, instead of a larger catch-up. Profit is too small to sweep into the pool, so there is no liquidity move this cycle.",
+      "followed": [
+        "steady",
+        "trend"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "The portfolio holds 16.6% ETH, below the 25% floor of the moderate band, so a 100 USD buy is a rebalance back toward the band. The trade sits under the 135 USD impact limit, the 150 USD approval threshold and the daily cap, and its cost of roughly 1 USD (the 0.73% pool premium plus the 0.2% fee) is acceptable for a step-sized correction during a downtrend."
+    },
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1709,
+        "outputTokens": 643,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1691,
+        "outputTokens": 416,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2064,
+        "outputTokens": 124,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2559,
+        "outputTokens": 561,
+        "searches": 0
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1793,
+        "outputTokens": 364,
+        "searches": 0
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1709,
+        "outputTokens": 643,
+        "searches": 0,
+        "costUsd": 0.0004923999999999999
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1691,
+        "outputTokens": 416,
+        "searches": 0,
+        "costUsd": 0.0003771
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2064,
+        "outputTokens": 124,
+        "searches": 0,
+        "costUsd": 0.00026839999999999996
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0,
+        "costUsd": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2559,
+        "outputTokens": 561,
+        "searches": 0,
+        "costUsd": 0.021456
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1793,
+        "outputTokens": 364,
+        "searches": 0,
+        "costUsd": 0.014452
+      }
+    ],
+    "modelCostUsd": 0.0370459,
+    "chargeUsd": 0.04815967
+  },
+  "payment": {
+    "paidUsd": 0.048159,
+    "absorbedUsd": 0,
+    "receiptHash": "0x5232e65578c3d695eb4f8384d9fbb6a5f8246b39f4ad4607c1829c3336680192",
+    "tx": "https://sepolia.etherscan.io/tx/0xecf807448365e123e920e259510b56bb741295e36bbb94ad698cf0af965aa799"
+  },
+  "refill": {
+    "usd": 10.22,
+    "tx": "https://sepolia.etherscan.io/tx/0xd2cc4a658c6f8afec255b232dbc3bb64e49c671b283a2e4ac35f660828d25c8d"
+  },
+  "outcome": {
+    "status": "executed",
+    "tx": "https://sepolia.etherscan.io/tx/0xc1dd6fcc89c80ff43305c49ff883dc212d8043c4d9d37d3f2d8e0e58c1aac66d",
+    "detail": "bought 100 USD of ETH, received 0.0639 ETH",
+    "guardNotes": []
+  },
+  "hcs": null
+}

@@ -2,13 +2,13 @@
 // and every investor agent gets <label>.moneta.eth with its own resolver, so delegating a record to one agent
 // never reaches another name.
 // Contract addresses: ENS docs (docs.ens.domains/learn/deployments, Sepolia ENSv2) and ens-cli (contracts-v2 07e55a05).
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { createPublicClient, createWalletClient, http, parseAbi, concat, toHex, numberToHex, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { packetToBytes } from "viem/ens";
-import { ROOT, env } from "../config.js";
+import { ROOT, STATE_ROOT, env } from "../config.js";
 
 export const ENS = {
   rootRegistry: "0xb458d6a3a77919449d03e7a6903c26827c1ec43f",
@@ -135,12 +135,28 @@ export interface EnsState {
   secret?: Hex;
   expiry?: number;
 }
+// The tree (moneta.eth, advisors, the first agent) is set up once and kept in the repo. Agents created later keep
+// their resolver in the state volume, so a redeploy never loses them.
 const STATE_FILE = path.join(ROOT, "contracts", "deployments", "ens-sepolia.json");
+const AGENTS_FILE = path.join(STATE_ROOT, "ens-agents.json");
+const readJsonFile = <T>(f: string, d: T): T => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : d);
 export function readEnsState(): EnsState {
-  return existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, "utf8")) : { agents: {} };
+  const s = readJsonFile<EnsState>(STATE_FILE, { agents: {} });
+  return { ...s, agents: { ...s.agents, ...readJsonFile<EnsState["agents"]>(AGENTS_FILE, {}) } };
 }
+/** Writes the tree. Only ens/setup.ts uses this. */
 export function writeEnsState(s: EnsState) {
-  writeFileSync(STATE_FILE, JSON.stringify(s, null, 2) + "\n");
+  const repo = readJsonFile<EnsState>(STATE_FILE, { agents: {} });
+  const added = readJsonFile<EnsState["agents"]>(AGENTS_FILE, {});
+  const agents = Object.fromEntries(Object.entries(s.agents).filter(([k]) => !(k in added) || k in repo.agents));
+  writeFileSync(STATE_FILE, JSON.stringify({ ...s, agents }, null, 2) + "\n");
+}
+/** Records the resolver of an agent created through the factory. */
+export function writeAgentResolver(label: string, resolver: Address) {
+  const added = readJsonFile<EnsState["agents"]>(AGENTS_FILE, {});
+  added[label] = { resolver };
+  mkdirSync(STATE_ROOT, { recursive: true });
+  writeFileSync(AGENTS_FILE, JSON.stringify(added, null, 2) + "\n");
 }
 
 export const etherscanTx = (h: string) => `https://sepolia.etherscan.io/tx/${h}`;

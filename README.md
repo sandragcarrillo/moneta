@@ -6,7 +6,7 @@ Built for ETHGlobal Agentic Markets (Dec 3 to 10, 2026).
 
 ## Status
 
-M1 (contracts), M2 (the agent and its committee) and M3 (six advisors, usage billing, event-driven pace, ENS names) run on Hedera testnet and Sepolia. Next up: the creation flow, dashboard and MCP server (M4), and a post-quantum key for owner actions (M5).
+M1 (contracts), M2 (the agent and its committee), M3 (six advisors, usage billing, event-driven pace, ENS names) and M4 (anyone can create an agent: factory, web app, multi-agent runner, API and MCP server) run on Hedera testnet and Sepolia. Next up: a post-quantum key for owner actions (M5).
 
 ## Uniswap v4 on Hedera
 
@@ -171,6 +171,51 @@ MONETA_NETWORK=sepolia npm run agent         # same, on Sepolia (mUSD/mETH)
 ```
 
 `MONETA_TEAM` (`all` or a comma list) and `MONETA_TIER` override the hired team for one run. On testnet the loop also runs a keeper that moves the demo pool back to the market price when it drifts more than 1%; on mainnet, arbitrage does that.
+
+## Anyone can create an agent
+
+[`MonetaFactory`](contracts/src/MonetaFactory.sol) builds a ready vault in one transaction from the owner's wallet: it takes the capital, the operating budget and a 1 USD creation fee, sets the limits from the owner's profile, allows the Moneta pool, registers the vault's ERC-8004 identity and hands ownership to the caller. Its `VaultCreated` event carries the owner's answers, team, tier and pace, so the server needs nothing else to run the agent.
+
+| Network | MonetaFactory |
+|---|---|
+| Hedera testnet | [`0x09c4a36877d53539E874370b6DA01d3115648040`](https://hashscan.io/testnet/contract/0x09c4a36877d53539E874370b6DA01d3115648040) |
+| Ethereum Sepolia | [`0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A`](https://sepolia.etherscan.io/address/0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A) |
+
+The flow:
+
+1. **Web app** (`web/`, Next.js): five questions, the team, tier and pace with a live monthly estimate, the network, the name and the deposit. The owner mints test mUSD, approves the factory and calls `createVault` from their own wallet.
+2. **Server** (`agent/src/server.ts`): scans `VaultCreated` on both networks, writes the agent's profile and team, and gives it `<label>.moneta.eth` (owned by the owner, on its own resolver, with the runner allowed to write only the last-cycle record). Every 15 minutes it runs one tick per agent. Everything that writes to chain goes through one queue, released between agents.
+3. **Dashboard** (`/agents/<name>`): the live vault, the operating budget, the limits, every committee decision with each advisor's opinion and the proofs, and the owner's actions (approve or reject waiting trades, move capital into the budget, add or withdraw dollars).
+
+### API and MCP
+
+The server answers at `/api` for the web app and at `/mcp` (Streamable HTTP, stateless) for any MCP client:
+
+| MCP tool | What it does |
+|---|---|
+| `list_agents` | Every agent with its live vault, profile, team and last decision, filtered by owner or network |
+| `get_agent` | One agent by ENS name, label or vault, with its recent cycles |
+| `last_decision` | The latest committee decision with every opinion, the cost and the transactions |
+| `profile_from_answers` | The five answers turned into a profile and limits |
+| `estimate_cost` | Monthly cost for a team, tier and pace, replayed on last week's prices |
+| `check_name` | Whether `<label>.moneta.eth` is free |
+| `prepare_agent` | The exact `createVault` call for the owner to send from their wallet |
+| `sync_agents` | Picks up new vaults and names them |
+
+```bash
+claude mcp add --transport http moneta https://<server>/mcp
+```
+
+### Run the server and the web app
+
+```bash
+cd agent && npm run server          # runner + API + MCP on :8790 (MONETA_RUNNER=off to serve only)
+cd web && npm install && npm run dev   # NEXT_PUBLIC_MONETA_API=http://localhost:8790
+npm run create -- --net sepolia --label alice --answers profiles/moderate.json --capital 1000 --budget 10   # create from the CLI
+npm run sync                        # scan the factories and name new agents
+```
+
+The Docker image (`Dockerfile`, Node plus Foundry for the testnet keeper) keeps its state in `MONETA_STATE` (a volume). On first boot it copies `agent/seed` into it: the first agent's profile and history, the fleet and the ENS resolvers. `npm run seed` refreshes the seed from local state.
 
 ## ENS: every agent has a name
 

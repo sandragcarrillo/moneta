@@ -7,7 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { encodeAbiParameters, encodeFunctionData, concat, namehash, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { AGENT_DIR, env } from "../config.js";
+import { vaultStateDir, env } from "../config.js";
 import { ALL_ADVISORS, type AdvisorRole, type Policy } from "../profile.js";
 import { PRICES, MARGIN, MEASURED_SEAT_USD, seatModel, type Seat } from "../pricing.js";
 import type { Team } from "../team.js";
@@ -69,31 +69,55 @@ Investor agents that work for their owner inside limits set on-chain, advised by
 
 const readJson = <T>(p: string): T | null => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null);
 
-function agentContext(label: string) {
-  const name = `${label}.${ROOT_NAME}`;
-  const lines: string[] = [];
-  for (const net of NETS) {
+/** One vault of an agent: an agent may run on several chains under the same name. */
+export interface AgentDeployment {
+  net: Net;
+  vault: Address;
+  agentId: number;
+  assetSymbol: string;
+  policy?: Policy;
+  team?: Partial<Team>;
+}
+
+/** The first agent (san.moneta.eth) runs on both chains with the deployment vaults and its saved profile and team. */
+export function firstAgentDeployments(): AgentDeployment[] {
+  return NETS.map((net) => {
     const d = readDeployment(net);
-    const prof = readJson<{ policy: Policy }>(path.join(AGENT_DIR, "state", net, "profile.json"));
-    const team = readJson<Partial<Team>>(path.join(AGENT_DIR, "state", net, "team.json"));
-    const advisors = team?.advisors ?? prof?.policy.advisors ?? [];
-    const p = prof?.policy;
+    const prof = readJson<{ policy: Policy }>(path.join(vaultStateDir(net), "profile.json"));
+    const team = readJson<Partial<Team>>(path.join(vaultStateDir(net), "team.json")) ?? undefined;
+    return { net, vault: d.vault, agentId: d.agentId, assetSymbol: d.assetSymbol, policy: prof?.policy, team };
+  });
+}
+
+/** Public endpoints, once the server and web app are deployed (MONETA_API_URL, MONETA_WEB_URL). */
+export function endpointsFor(name: string) {
+  const api = process.env.MONETA_API_URL?.replace(/\/$/, "");
+  const web = process.env.MONETA_WEB_URL?.replace(/\/$/, "");
+  return { mcp: api ? `${api}/mcp` : undefined, web: web ? `${web}/agents/${name}` : undefined };
+}
+
+function agentContext(name: string, deps: AgentDeployment[]) {
+  const lines: string[] = [];
+  for (const x of deps) {
+    const advisors = x.team?.advisors ?? x.policy?.advisors ?? [];
+    const p = x.policy;
     lines.push(
-      `## ${net === "sepolia" ? "Ethereum Sepolia" : "Hedera testnet"} (chain ${d.chainId})`,
-      `- Vault: ${d.vault} (ERC-8004 agent #${d.agentId}), trades USD/${d.assetSymbol}`,
-      p ? `- Profile: ${p.profile}. ${d.assetSymbol} between ${pct(p.assetBand[0])} and ${pct(p.assetBand[1])}, liquidity between ${pct(p.lpBand[0])} and ${pct(p.lpBand[1])}, max ${p.maxTradeUsd} USD per trade, ${p.dailyCapUsd} USD a day, owner approval above ${p.approvalAboveUsd} USD` : "- Profile: not set",
-      `- Team (${team?.tier ?? "standard"} tier, ${team?.pace ?? "normal"} pace): ${advisors.map((a) => advisorName(a as AdvisorRole)).join(", ")}, with ${advisorName("director")} deciding and ${advisorName("risk")} reviewing`,
+      `## ${x.net === "sepolia" ? "Ethereum Sepolia" : "Hedera testnet"} (chain ${CHAIN_IDS[x.net]})`,
+      `- Vault: ${x.vault} (ERC-8004 agent #${x.agentId}), trades USD/${x.assetSymbol}`,
+      p ? `- Profile: ${p.profile}. ${x.assetSymbol} between ${pct(p.assetBand[0])} and ${pct(p.assetBand[1])}, liquidity between ${pct(p.lpBand[0])} and ${pct(p.lpBand[1])}, max ${p.maxTradeUsd} USD per trade, ${p.dailyCapUsd} USD a day, owner approval above ${p.approvalAboveUsd} USD` : "- Profile: not set",
+      `- Team (${x.team?.tier ?? "standard"} tier, ${x.team?.pace ?? "normal"} pace): ${advisors.map((a) => advisorName(a as AdvisorRole)).join(", ")}, with ${advisorName("director")} deciding and ${advisorName("risk")} reviewing`,
     );
   }
+  const ep = endpointsFor(name);
   return `# ${name}
 
 An investor agent run by Moneta. It invests its owner's vault by the owner's profile and pays its advisors per use.
 
 ${lines.join("\n")}
 
-- Deposits: send USD (mUSD) to this name; it resolves to the vault on each chain.
+- Deposits: send USD (mUSD) to this name; it resolves to the vault${deps.length > 1 ? " on each chain" : ""}.
 - Last cycle: the "${CYCLE_KEY}" text record, written by the agent's own key (the only record it may edit).
-- Decision log (Hedera): HCS topic ${process.env.HCS_TOPIC_ID ?? "not set"}`;
+- Decision log (Hedera): HCS topic ${process.env.HCS_TOPIC_ID ?? "not set"}${ep.mcp ? `\n- MCP: ${ep.mcp} (see agent-endpoint[mcp])` : ""}`;
 }
 
 const enc = (fn: string, args: readonly unknown[]) => encodeFunctionData({ abi: abi.resolver, functionName: fn as never, args: args as never });
@@ -121,17 +145,17 @@ export function advisorsCalls(): Hex[] {
   return calls;
 }
 
-/** ENSIP-31: mUSD on Sepolia first, then mUSD on Hedera testnet. */
-export function paymentPreference(): Hex {
-  return concat(NETS.map((net) => interop(CHAIN_IDS[net], readDeployment(net).mUSD)));
+/** ENSIP-31: mUSD on each chain, in the order given (Sepolia first by default). */
+export function paymentPreference(nets: Net[] = NETS): Hex {
+  return concat(nets.map((net) => interop(CHAIN_IDS[net], readDeployment(net).mUSD)));
 }
 
-/** ENSIP-28 consent: the agent's key signs that it is operated under this name, per chain. */
-export async function accountProofs(name: string, expiresAt: bigint) {
+/** ENSIP-28 consent: the runner key that operates the vaults signs that it is operated under this name, per chain. */
+export async function accountProofs(name: string, expiresAt: bigint, nets: Net[] = NETS) {
   const agent = privateKeyToAccount(env("AGENT_PRIVATE_KEY") as Hex);
   const node = namehash(name);
   const proofs: { chainId: number; account: Address; value: Hex }[] = [];
-  for (const net of NETS) {
+  for (const net of nets) {
     const accountChainId = BigInt(CHAIN_IDS[net]);
     const signature = await agent.signTypedData({
       domain: { name: "ENS Name Owned Accounts", version: "1", chainId: CHAIN_IDS.sepolia },
@@ -144,27 +168,29 @@ export async function accountProofs(name: string, expiresAt: bigint) {
   return proofs;
 }
 
-export async function agentCalls(label: string): Promise<Hex[]> {
-  const name = `${label}.${ROOT_NAME}`;
+export const agentCalls = (label: string) => agentCallsFor(`${label}.${ROOT_NAME}`, firstAgentDeployments());
+
+export async function agentCallsFor(name: string, deps: AgentDeployment[]): Promise<Hex[]> {
   const n = dns(name);
-  const calls: Hex[] = [enc("setText", [n, "agent-context", agentContext(label)]), enc("setText", [n, "description", "Moneta investor agent"]), enc("setText", [n, "url", REPO])];
-  const sep = readDeployment("sepolia");
-  calls.push(enc("setAddress", [n, 60n, sep.vault]));
-  for (const net of NETS) {
-    const d = readDeployment(net);
-    calls.push(enc("setAddress", [n, coinType(d.chainId), d.vault]));
+  const nets = deps.map((x) => x.net);
+  const calls: Hex[] = [enc("setText", [n, "agent-context", agentContext(name, deps)]), enc("setText", [n, "description", "Moneta investor agent"]), enc("setText", [n, "url", REPO])];
+  calls.push(enc("setAddress", [n, 60n, deps[0].vault]));
+  for (const x of deps) {
+    calls.push(enc("setAddress", [n, coinType(CHAIN_IDS[x.net]), x.vault]));
     // ENSIP-25: agent-registration[<ERC-7930 registry>][<agentId>]
-    calls.push(enc("setText", [n, `agent-registration[${interop(d.chainId, IDENTITY_REGISTRY)}][${d.agentId}]`, "1"]));
+    calls.push(enc("setText", [n, `agent-registration[${interop(CHAIN_IDS[x.net], IDENTITY_REGISTRY)}][${x.agentId}]`, "1"]));
   }
-  // ENSIP-28: list the agent key per chain, each with its signed consent (one year).
+  const ep = endpointsFor(name);
+  if (ep.mcp) calls.push(enc("setText", [n, "agent-endpoint[mcp]", ep.mcp]));
+  if (ep.web) calls.push(enc("setText", [n, "agent-endpoint[web]", ep.web]));
+  // ENSIP-28: list the runner key per chain, each with its signed consent (one year).
   const expiresAt = BigInt(Math.floor(Date.now() / 1000) + 365 * 86_400);
-  const proofs = await accountProofs(name, expiresAt);
-  for (const p of proofs) {
+  for (const p of await accountProofs(name, expiresAt, nets)) {
     calls.push(enc("setData", [n, `accounts[${p.chainId}]`, encodeAbiParameters([{ type: "address" }], [p.account])]));
     calls.push(enc("setData", [n, `accounts[${p.chainId}][${p.account.toLowerCase()}]`, p.value]));
   }
-  calls.push(enc("setData", [n, "accounts-chains", encodeAbiParameters(NETS.map(() => ({ type: "uint256" })), NETS.map((x) => BigInt(CHAIN_IDS[x])))]));
-  calls.push(enc("setData", [n, "payment-preference", paymentPreference()]));
+  calls.push(enc("setData", [n, "accounts-chains", encodeAbiParameters(nets.map(() => ({ type: "uint256" })), nets.map((x) => BigInt(CHAIN_IDS[x])))]));
+  calls.push(enc("setData", [n, "payment-preference", paymentPreference(nets)]));
   return calls;
 }
 
@@ -191,4 +217,5 @@ export function registrationFile(label: string) {
 }
 
 /** The setText calldata whose key the agent is allowed to write (grantSetterRoles takes a setter call). */
-export const cycleSetter = (label: string) => enc("setText", [dns(`${label}.${ROOT_NAME}`), CYCLE_KEY, ""]);
+export const cycleSetter = (label: string) => cycleSetterFor(`${label}.${ROOT_NAME}`);
+export const cycleSetterFor = (name: string) => enc("setText", [dns(name), CYCLE_KEY, ""]);

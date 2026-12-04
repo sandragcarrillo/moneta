@@ -1,0 +1,117 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T16:33:46.866Z",
+    "profile": "moderado",
+    "bands": {
+      "hbar": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerHbar": 0.048034333333333325,
+      "marketUsdPerHbar": 0.04803433333333333,
+      "deviationPct": -1.444569628093911e-14,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerHbar": 0.048204666666666666
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerHbar": 0.04881233333333333
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerHbar": 0.051032666666666664
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerHbar": 0.05192666666666667
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerHbar": 0.05333466666666666
+        }
+      ],
+      "source": "Hedera mirror node /network/exchangerate"
+    },
+    "portfolio": {
+      "usd": 4950,
+      "hbar": 20199.50044927,
+      "hbarUsd": 970.2695377470513,
+      "lpUsd": 0,
+      "totalUsd": 5920.269537747052,
+      "shares": {
+        "usd": 0.836110580513149,
+        "hbar": 0.16388941948685087,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5920.269537747052,
+      "profitUsd": 0,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 50,
+      "hbarMaxTradeUsd": 249.99999999973198
+    },
+    "pendingApprovals": 1
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "estable",
+        "opinion": {
+          "action": "comprar_hbar",
+          "amountUsd": 150,
+          "confidence": 0.6,
+          "reasoning": "La parte en HBAR está en 16,4 %, por debajo del mínimo del 25 % de la banda, así que corresponde rebalancear comprando HBAR. Propongo una compra moderada de 150 USD, que no requiere aprobación porque ya hay una pendiente, y cuya comisión del 0,2 % es mínima. Como el precio viene bajando cerca de un 10 % en la semana, conviene acercarse a la banda por tramos y mantener un colchón amplio en USD."
+        }
+      },
+      {
+        "role": "tendencia",
+        "opinion": {
+          "action": "comprar_hbar",
+          "amountUsd": 100,
+          "confidence": 0.45,
+          "reasoning": "HBAR cae con claridad: cerca de 5,9% en 24 horas y casi 10% en 7 días, así que la tendencia no invita a comprar fuerte. Aun así, la cartera tiene solo 16% en HBAR, por debajo del mínimo de 25% del perfil moderado, y vender no es opción. Propongo una compra pequeña de 100 USD, bajo el umbral de aprobación, para acercarse a la banda de forma gradual sin apostar contra la caída."
+        }
+      }
+    ],
+    "decision": {
+      "action": "comprar_hbar",
+      "amountUsd": 150,
+      "confidence": 0.6,
+      "reasoning": "La parte en HBAR está en 16,4 %, por debajo del mínimo del 25 % del perfil moderado, así que toca acercarse a la banda. Una compra de 150 USD queda justo en el umbral sin aprobación, no suma otra solicitud a la que ya está pendiente y respeta el límite diario. El precio viene bajando cerca de un 10 % en la semana, por eso compro por tramos y no de golpe; la liquidez queda para cuando haya ganancia realizada que mover al pool.",
+      "followed": []
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "La parte en HBAR está en 16,4 %, por debajo del mínimo del 25 %, y una compra de 150 USD la lleva a cerca del 18,9 % con un coste de comisión de unos 0,30 USD, sin superar el límite por operación ni el diario y sin necesitar otra aprobación. Comprar por tramos con el precio en descenso es prudente para un perfil moderado, y no mover liquidez al pool es correcto porque no hay ganancia realizada."
+    }
+  },
+  "outcome": {
+    "status": "fallida",
+    "detail": "The contract function \"swap\" reverted with the following signature:\n0x90bfb865",
+    "guardNotes": []
+  },
+  "hcs": {
+    "topicId": "0.0.11731355",
+    "sequence": 1,
+    "url": "https://hashscan.io/testnet/topic/0.0.11731355"
+  }
+}

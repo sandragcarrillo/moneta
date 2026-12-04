@@ -1,0 +1,261 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T18:52:55.196Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1547.43181001,
+      "marketUsdPerAsset": 1547.43181001,
+      "deviationPct": 0,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1550.61
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1587.70801564
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1576.29662095
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1686.77
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1666.9216
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 4889.780000000001,
+      "asset": 0.7054754907406886,
+      "assetUsd": 1091.6752155545566,
+      "lpUsd": 0,
+      "totalUsd": 5981.455215554557,
+      "shares": {
+        "usd": 0.8174900293969108,
+        "asset": 0.18250997060308918,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5982.569218740384,
+      "profitUsd": -1.114003185826732,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 49948.7327535,
+      "maxTradeForImpactUsd": 134.65989067762916,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 100,
+      "assetMaxTradeUsd": 248.19787158186008
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 30.06583,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0.15417
+    }
+  },
+  "team": {
+    "advisors": [
+      "steady",
+      "trend",
+      "yield",
+      "news"
+    ],
+    "tier": "standard",
+    "pace": "normal"
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 130,
+          "confidence": 0.6,
+          "reasoning": "ETH is 18.3% of the portfolio, below the 25% minimum for this profile, so a buy is a rebalance and not a bet. I am keeping the trade at 130 USD, under the 135 USD pool impact limit, so it does not need owner approval and should not get reverted, though it only closes part of the gap."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "ETH is down about 8% over three days and about 7% over the week, with a smaller 1.8% drop over 24 hours, so the trend is clearly down. The asset share is 18%, below the 25% band floor, but buying into a falling trend would be chasing it, so I would wait for the price to stabilize before adding ETH."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.85,
+          "reasoning": "There is no realized profit to sweep (sweepableUsd is 0 and the account shows a small unrealized loss of about 1.11 USD), so there is nothing to move into the pool. Our LP position is zero, and adding liquidity now would not count for the fee discount until it has aged 10 minutes, so waiting for real profit is the better choice."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "[from 2026-12-04T18:06:35.093Z] The only material item I found in the last 72 hours is the Glamsterdam upgrade schedule (CoinMarketCap summary, 3 Dec). It has a Hoodi testnet run on 15 Dec and a mainnet target of 26 Jan 2027. That is a scheduled event, not a shock. I found no outage, delisting, regulatory action or large unlock. ETH is down about 9% in 72 hours with no clear catalyst, so there is no news basis to buy or sell. Hold."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy",
+      "amountUsd": 130,
+      "confidence": 0.65,
+      "reasoning": "ETH is 18.3% of the portfolio, below the 25% floor for a moderate profile, so the allocation is outside its band and a buy is a rebalance rather than a bet on direction. I am overruling the trend view because staying below the floor breaks the mandate, but I keep the trade at 130 USD, under the 135 USD pool impact limit and the approval threshold, and will close the rest of the gap in later cycles. Nothing goes to the pool because there is no realized profit.",
+      "followed": [
+        "steady"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "ETH sits at about 18.3% of the portfolio, below the 25% floor, so a 130 USD buy is a rebalance toward the band. It stays under the 135 USD impact limit, the 150 USD approval threshold and the daily cap, and costs only about 0.26 USD in fees."
+    },
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1709,
+        "outputTokens": 425,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1691,
+        "outputTokens": 443,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2056,
+        "outputTokens": 146,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2581,
+        "outputTokens": 364,
+        "searches": 0
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1795,
+        "outputTokens": 230,
+        "searches": 0
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1709,
+        "outputTokens": 425,
+        "searches": 0,
+        "costUsd": 0.0003834
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1691,
+        "outputTokens": 443,
+        "searches": 0,
+        "costUsd": 0.0003906
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2056,
+        "outputTokens": 146,
+        "searches": 0,
+        "costUsd": 0.0002786
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0,
+        "costUsd": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2581,
+        "outputTokens": 364,
+        "searches": 0,
+        "costUsd": 0.017604
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1795,
+        "outputTokens": 230,
+        "searches": 0,
+        "costUsd": 0.01178
+      }
+    ],
+    "modelCostUsd": 0.0304366,
+    "chargeUsd": 0.039567580000000005
+  },
+  "payment": {
+    "paidUsd": 0.039567,
+    "absorbedUsd": 0,
+    "receiptHash": "0x680c7300087d6708b02de6b1d89d4399113a67fc2582b10625d030f4c0fef434",
+    "tx": "https://sepolia.etherscan.io/tx/0x54322256a63f36e95ca3be16f7b7574d3cda8979493584cf684b0978a6ea79ba"
+  },
+  "refill": null,
+  "outcome": {
+    "status": "executed",
+    "tx": "https://sepolia.etherscan.io/tx/0xccaedf0a4bfd4a78d37b94633ec6b4b4ad4ce71615305d0d294a163773abacc7",
+    "detail": "bought 130 USD of ETH, received 0.0836 ETH",
+    "guardNotes": []
+  },
+  "hcs": null,
+  "ens": "https://sepolia.etherscan.io/tx/0x0c4d042b76d1ed268b88737e970bb016dec162fb1da714f85c9f0231ab8f0cce"
+}

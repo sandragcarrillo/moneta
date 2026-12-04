@@ -1,0 +1,126 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T17:14:57.999Z",
+    "profile": "moderate",
+    "bands": {
+      "hbar": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerHbar": 0.0482752365564686,
+      "marketUsdPerHbar": 0.04752833333333333,
+      "deviationPct": 1.5714904579063733,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerHbar": 0.04803433333333333
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerHbar": 0.04802033333333333
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerHbar": 0.052199999999999996
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerHbar": 0.051806333333333336
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerHbar": 0.053997333333333335
+        }
+      ],
+      "source": "Hedera mirror node /network/exchangerate"
+    },
+    "portfolio": {
+      "usd": 4827.875,
+      "hbar": 22228.07552577,
+      "hbarUsd": 1073.065604201597,
+      "lpUsd": 24.249999,
+      "totalUsd": 5925.190603201597,
+      "shares": {
+        "usd": 0.8148050119081947,
+        "hbar": 0.18110229291556973,
+        "lp": 0.004092695176235654
+      }
+    },
+    "pnl": {
+      "basisUsd": 5920.269537747052,
+      "profitUsd": 4.921065454544987,
+      "sweptUsd": 0,
+      "sweepableUsd": 4.921065454544987
+    },
+    "pool": {
+      "depthUsdPerSide": 43955.37775,
+      "maxTradeForImpactUsd": 118.50203270861034,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 160,
+      "hbarMaxTradeUsd": 249.99999999991792
+    },
+    "pendingApprovals": 1
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy_hbar",
+          "amountUsd": 100,
+          "confidence": 0.55,
+          "reasoning": "HBAR is 18.1% of the portfolio, below the 25% floor, so a rebalance is due, and 100 USD stays under the 119 USD impact limit and the approval threshold. The pool currently prices HBAR about 1.6% above market, so this step is kept small to limit overpaying. The remaining gap can be closed over later cycles if the price difference narrows."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.68,
+          "reasoning": "HBAR is in a clear downtrend, about 8% lower over 24 hours and 12% lower over 7 days, so buying now would go against the trend, and the pool also charges about 1.6% more than the market price. HBAR is at 18% of the portfolio, below the 25% band floor, so selling is ruled out. Once the trend flattens, the shortfall should be closed with small buys under 119 USD each."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy_hbar",
+      "amountUsd": 100,
+      "confidence": 0.55,
+      "reasoning": "HBAR is 18.1% of the portfolio, below the 25% floor of the owner's band, so a small step back toward the band is warranted even though the trend is down. The pool prices HBAR about 1.6% above market, so this step is kept to 100 USD, which is under the 119 USD impact limit and the approval threshold and caps the extra cost at about 2 USD. The rest of the gap, about 300 USD, can be closed in later small buys, ideally once the downtrend flattens or the pool premium narrows, as the trend advisor suggests.",
+      "followed": [
+        "steady",
+        "trend"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "HBAR sits at 18.1% against a 25% floor, so a 100 USD buy moves the portfolio back toward the owner's band, and it stays under the 119 USD impact limit, the 150 USD approval threshold, and the daily cap (260 of 800 USD used after this trade). The roughly 1.6% pool premium plus the 20 bps fee costs about 2 USD, a reasonable price for restoring band compliance in small steps rather than chasing the full gap at once."
+    }
+  },
+  "outcome": {
+    "status": "executed",
+    "tx": "https://hashscan.io/testnet/transaction/0x259aa676383682a4fb84a4e5cbc786793f8bc8c7a5c02cfab3c27ff669db12e6",
+    "detail": "bought 100 USD of HBAR, received 2062.63 HBAR",
+    "guardNotes": []
+  },
+  "hcs": {
+    "topicId": "0.0.11731355",
+    "sequence": 3,
+    "url": "https://hashscan.io/testnet/topic/0.0.11731355"
+  }
+}

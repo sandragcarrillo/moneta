@@ -32,6 +32,12 @@ export interface Deployment {
 export const deployment: Deployment = JSON.parse(
   readFileSync(path.join(ROOT, "contracts/deployments", `${NETWORK}.json`), "utf8"),
 );
+/** The runner operates many vaults: MONETA_VAULT picks one (default: the network's first vault). */
+export const VAULT_OVERRIDE = process.env.MONETA_VAULT as `0x${string}` | undefined;
+if (VAULT_OVERRIDE) {
+  deployment.vault = VAULT_OVERRIDE;
+  deployment.agentId = Number(process.env.MONETA_AGENT_ID ?? 0);
+}
 
 /** The pool's volatile asset on this network: HBAR on Hedera, ETH on Sepolia (test tokens with live prices). */
 export const ASSET = {
@@ -59,4 +65,10 @@ export function saveEnv(key: string, value: string) {
   process.env[key] = value;
 }
 
-export const STATE_DIR = path.join(AGENT_DIR, "state", NETWORK);
+/** Where Moneta keeps its state: agent/state locally, a volume in production (MONETA_STATE). */
+export const STATE_ROOT = process.env.MONETA_STATE ? path.resolve(process.env.MONETA_STATE) : path.join(AGENT_DIR, "state");
+/** Per-vault state (profile, team, ledger, cycles). The first vault keeps the network folder for continuity. */
+export const STATE_DIR = vaultStateDir(NETWORK, VAULT_OVERRIDE);
+export function vaultStateDir(net: Network, vault?: string) {
+  return vault ? path.join(STATE_ROOT, net, "vaults", vault.toLowerCase()) : path.join(STATE_ROOT, net);
+}

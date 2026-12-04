@@ -1,0 +1,234 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T18:06:24.625Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1558.6674858930342,
+      "marketUsdPerAsset": 1531.49869389,
+      "deviationPct": 1.7740003378015055,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1558.36
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1569.17
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1596.71
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1685.41623272
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1662.87853285
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 5000,
+      "asset": 0.6415736576599108,
+      "assetUsd": 982.5692187403833,
+      "lpUsd": 0,
+      "totalUsd": 5982.569218740384,
+      "shares": {
+        "usd": 0.8357613288179787,
+        "asset": 0.1642386711820212,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5982.569218740384,
+      "profitUsd": 0,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 50129.7399995,
+      "maxTradeForImpactUsd": 135.14787935350824,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 0,
+      "assetMaxTradeUsd": 250.00000000000003
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 20,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0
+    }
+  },
+  "team": [
+    "steady",
+    "trend",
+    "yield",
+    "news"
+  ],
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "The ETH share is 16.4%, below the 25% floor, so a buy is needed to get back in band. However, the pool price sits about 1.8% above the market price, so buying now would pay that premium on top of the 20 bps agent fee, and any trade above 135 USD would also revert. I would wait for the pool to come back toward the market price, then buy in pieces below the impact limit."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "ETH is down about 4% from 24 hours ago and sits well below its 72 hour high, so the trend is down and buying now would go against it. The asset share is 16%, below the 25% floor, but the band is a limit on how far to go, not a reason to buy into a falling price, so I would wait for the move to stabilize."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.8,
+          "reasoning": "There is no realized profit to sweep (sweepableProfitUsd is 0), so nothing can go into the pool this cycle. Our pool liquidity is zero and the fee discount needs about 501 USD more committed liquidity, which would be a new commitment of capital rather than profit, so I will not recommend it now."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "The only material item I found in the last 72 hours is the Glamsterdam upgrade schedule (CoinMarketCap summary, 3 Dec). It has a Hoodi testnet run on 15 Dec and a mainnet target of 26 Jan 2027. That is a scheduled event, not a shock. I found no outage, delisting, regulatory action or large unlock. ETH is down about 9% in 72 hours with no clear catalyst, so there is no news basis to buy or sell. Hold."
+        }
+      }
+    ],
+    "decision": {
+      "action": "hold",
+      "amountUsd": 0,
+      "confidence": 0.6,
+      "reasoning": "ETH is 16.4% of the portfolio, below the 25% floor, so buying back into band is the next step. However, the pool price is about 1.8% above the market price, so buying now would pay that premium on top of the fee, and the price has fallen steadily with no news to explain it. I will wait for the pool to move back toward the market price, then buy in pieces under 135 USD.",
+      "followed": []
+    },
+    "review": null,
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1694,
+        "outputTokens": 628,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1676,
+        "outputTokens": 433,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2041,
+        "outputTokens": 136,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22766,
+        "outputTokens": 504,
+        "searches": 1
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2554,
+        "outputTokens": 481,
+        "searches": 0
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1694,
+        "outputTokens": 628,
+        "searches": 0,
+        "costUsd": 0.0004834
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1676,
+        "outputTokens": 433,
+        "searches": 0,
+        "costUsd": 0.0003841
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2041,
+        "outputTokens": 136,
+        "searches": 0,
+        "costUsd": 0.0002721
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22766,
+        "outputTokens": 504,
+        "searches": 1,
+        "costUsd": 0.060572
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2554,
+        "outputTokens": 481,
+        "searches": 0,
+        "costUsd": 0.019836
+      }
+    ],
+    "modelCostUsd": 0.0815476,
+    "chargeUsd": 0.10601188
+  },
+  "payment": {
+    "paidUsd": 0.106011,
+    "absorbedUsd": 0,
+    "receiptHash": "0xd87c1fa4134de2b6d1c0751b4ee79ea1de77d898f344b0648038162e38e858ff",
+    "tx": "https://sepolia.etherscan.io/tx/0xa613f5361a57be9b5f65d0d5fffae4f1f02079669c2bc7250a409617e93f633f"
+  },
+  "refill": null,
+  "outcome": {
+    "status": "hold",
+    "detail": "ETH is 16.4% of the portfolio, below the 25% floor, so buying back into band is the next step. However, the pool price is about 1.8% above the market price, so buying now would pay that premium on top of the fee, and the price has fallen steadily with no news to explain it. I will wait for the pool to move back toward the market price, then buy in pieces under 135 USD."
+  },
+  "hcs": null
+}

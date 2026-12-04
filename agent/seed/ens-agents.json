@@ -1,0 +1,8 @@
+{
+  "demo": {
+    "resolver": "0x01A19bf8F906421C4d94561573bcC384730d8b0d"
+  },
+  "hbar-demo": {
+    "resolver": "0xA7f624aEdA36BFa0B2080A96eeaeccF165440245"
+  }
+}

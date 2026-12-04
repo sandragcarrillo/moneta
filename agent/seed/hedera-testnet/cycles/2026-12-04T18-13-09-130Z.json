@@ -1,0 +1,265 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T18:13:09.130Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 0.04763247959278679,
+      "marketUsdPerAsset": 0.047415000000000006,
+      "deviationPct": 0.45867255675795526,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 0.04752833333333333
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 0.048064
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 0.05092066666666667
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 0.051470333333333326
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 0.053655
+        }
+      ],
+      "source": "Hedera mirror node /network/exchangerate"
+    },
+    "portfolio": {
+      "usd": 4900,
+      "asset": 22720.8179373,
+      "assetUsd": 1077.3075824970795,
+      "lpUsd": 0,
+      "totalUsd": 5977.307582497079,
+      "shares": {
+        "usd": 0.8197670828164035,
+        "asset": 0.1802329171835965,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 5977.735675751295,
+      "profitUsd": -0.42809325421603717,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 43666.525938,
+      "maxTradeForImpactUsd": 117.7232991696052,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 100,
+      "assetMaxTradeUsd": 245.55507024387595
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 19.882559,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0.117441
+    }
+  },
+  "team": {
+    "advisors": [
+      "steady",
+      "trend",
+      "yield",
+      "news"
+    ],
+    "tier": "standard",
+    "pace": "normal"
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 115,
+          "confidence": 0.6,
+          "reasoning": "HBAR is at 18% of the portfolio, below the 25% floor for a moderate profile, so a rebalance toward the band is justified. The pool only takes about 118 USD per trade without reverting, so I am sizing this at 115 USD and it will not reach the band in one step, which means more cycles may be needed."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.7,
+          "reasoning": "HBAR has trended down clearly, about 7% over 24 hours and 11% over 7 days, so buying now would be leaning against the trend. Selling would push the asset share further below its 25% floor, which is outside the allowed bands, so doing nothing is the right call this cycle."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.8,
+          "reasoning": "There is no realized profit to sweep (sweepableUsd is 0 and the position is currently about 0.43 USD under basis), so there is nothing to move into the pool. Adding liquidity now would also be unfunded, and the owner's LP share is 0 against a band of 10% to 40%, so the case for adding will come once profit is realized."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "[from 2026-12-04T18:05:41.013Z] One search turned up only routine Hedera items: a scheduled maintenance on Dec 1 and the v0.79.4 mainnet upgrade (via TradingView's news feed). I found no listings, delistings, regulatory actions, large unlocks or outages in the last 72 hours. HBAR is down about 8% over 72 hours, but I found no news to explain it, so I would not trade on it. HBAR is 16% of the portfolio against a 25-55% band, so a buy is possible, but nothing here supports chasing a falling price."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy",
+      "amountUsd": 100,
+      "confidence": 0.6,
+      "reasoning": "HBAR is about 18% of the portfolio, below the 25% floor of the moderate band, so the owner's own allocation rules call for moving back toward the band rather than waiting. The downtrend and the pool trading about 0.46% above market argue for caution, so I am buying a modest 100 USD, below the pool impact limit and the approval threshold, and will rebalance in small steps over several cycles. There is no profit to sweep, so adding liquidity is not an option yet.",
+      "followed": [
+        "steady",
+        "trend"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "HBAR sits at about 18% of the portfolio, below the 25% floor of the moderate band. A 100 USD buy moves it toward that floor while staying under the 118 USD impact limit, the 150 USD approval threshold, and the daily cap (200 of 800 used). Fees and the 0.46% pool premium cost under 1 USD, and the reasoning accounts for the downtrend by rebalancing in small steps rather than chasing the price."
+    },
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1704,
+        "outputTokens": 428,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1687,
+        "outputTokens": 385,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2050,
+        "outputTokens": 144,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2570,
+        "outputTokens": 435,
+        "searches": 0
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1793,
+        "outputTokens": 303,
+        "searches": 0
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1704,
+        "outputTokens": 428,
+        "searches": 0,
+        "costUsd": 0.00038439999999999997
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1687,
+        "outputTokens": 385,
+        "searches": 0,
+        "costUsd": 0.00036120000000000005
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2050,
+        "outputTokens": 144,
+        "searches": 0,
+        "costUsd": 0.000277
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0,
+        "costUsd": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2570,
+        "outputTokens": 435,
+        "searches": 0,
+        "costUsd": 0.01898
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1793,
+        "outputTokens": 303,
+        "searches": 0,
+        "costUsd": 0.013232
+      }
+    ],
+    "modelCostUsd": 0.0332346,
+    "chargeUsd": 0.043204980000000004
+  },
+  "payment": {
+    "paidUsd": 0.043204,
+    "absorbedUsd": 0,
+    "receiptHash": "0x8da4a717e195fba365c8a6e2a85302acfbbbc0d6e7dd14140fa538a4723d2042",
+    "tx": "https://hashscan.io/testnet/transaction/0x2c82c3e46ccbe95f9da63ea36abf1b39f796239822b53bb1f896815fb673a275"
+  },
+  "refill": null,
+  "outcome": {
+    "status": "executed",
+    "tx": "https://hashscan.io/testnet/transaction/0xe66f0c8bae153b69c94fe222decf3837f1e68044e6e6860af75a00ca4f9dd20d",
+    "detail": "bought 100 USD of HBAR, received 2090.4313 HBAR",
+    "guardNotes": []
+  },
+  "hcs": {
+    "topicId": "0.0.11731355",
+    "sequence": 8,
+    "url": "https://hashscan.io/testnet/topic/0.0.11731355"
+  }
+}

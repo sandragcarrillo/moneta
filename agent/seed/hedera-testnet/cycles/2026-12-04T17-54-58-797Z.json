@@ -1,0 +1,295 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T17:54:58.797Z",
+    "profile": "moderate",
+    "bands": {
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 0.048494701764277615,
+      "marketUsdPerAsset": 0.04752833333333333,
+      "deviationPct": 2.0332470405953273,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 0.04803433333333333
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 0.04802033333333333
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 0.052199999999999996
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 0.051806333333333336
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 0.053997333333333335
+        }
+      ],
+      "source": "Hedera mirror node /network/exchangerate"
+    },
+    "portfolio": {
+      "usd": 4727.875,
+      "asset": 24290.70485856,
+      "assetUsd": 1177.9704877599563,
+      "lpUsd": 24.305059,
+      "totalUsd": 5930.150546759956,
+      "shares": {
+        "usd": 0.7972605354147643,
+        "asset": 0.1986409077596793,
+        "lp": 0.004098556825556394
+      }
+    },
+    "pnl": {
+      "basisUsd": 5920.269537747052,
+      "profitUsd": 9.881009012904542,
+      "sweptUsd": 0,
+      "sweepableUsd": 9.881009012904542
+    },
+    "pool": {
+      "depthUsdPerSide": 44055.17775,
+      "maxTradeForImpactUsd": 118.77108972665222,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 260,
+      "assetMaxTradeUsd": 251.13653098072538
+    },
+    "pendingApprovals": 1
+  },
+  "team": [
+    "steady",
+    "trend",
+    "opportunities",
+    "yield",
+    "news",
+    "flows"
+  ],
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "add_liquidity",
+          "amountUsd": 9.88,
+          "confidence": 0.8,
+          "reasoning": "The pool share is 0.4 percent against a 10 to 40 percent band, so it is well under target. The 9.88 USD of realized profit is small and well below the pool's impact limit, so moving it into full-range liquidity is the right use of it."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "HBAR has fallen about 10% over the past week and about 8% over the past day, so the trend is down. The last 6 hours have been flat near 0.048, though, so the move looks like it may be pausing rather than clearly continuing, and the sweepable profit is only about 9.9 USD."
+        }
+      },
+      {
+        "role": "opportunities",
+        "opinion": {
+          "action": "sell",
+          "amountUsd": 80,
+          "confidence": 0.35,
+          "reasoning": "The pool price is about 2% above the market price, so selling a small amount of HBAR into the pool should return a bit more USD than the market rate, even after the 20 bps agent fee and price impact. I keep the size at 80 USD, well under the 119 USD impact limit and the 150 USD approval threshold, because the gap could close quickly and HBAR has fallen from about 0.052 a day ago."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "add_liquidity",
+          "amountUsd": 9.88,
+          "confidence": 0.6,
+          "reasoning": "Realized profit of about 9.88 USD is sweepable and the pool position is only about 0.4% of the portfolio, far below the 10% to 40% liquidity band, so moving the profit into full-range liquidity fits the plan. It will not unlock the fee discount, which needs about 416 USD more committed liquidity, so the benefit is fee income and a closer match to the band rather than a lower swap fee."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "I found no material HBAR-specific news in the last 72 hours. The most recent item in my search was the routine mainnet upgrade to 0.79.4 on 24 November (CoinMarketCap, citing Hedera Status), which is outside the window and was completed. The price drop of about 8% over 24 hours has no news catalyst that I could find, and the pool is also about 2% off the market price. I'd hold rather than trade on this."
+        }
+      },
+      {
+        "role": "flows",
+        "opinion": {
+          "action": "add_liquidity",
+          "amountUsd": 9.88,
+          "confidence": 0.6,
+          "reasoning": "Network activity jumped sharply versus a day and a week ago, which is mildly supportive, but a spike like this is a slow signal and does not justify a directional trade on its own. The pool share is well below the moderate band, and the 9.88 USD of realized profit is small and well under the pool impact limit, so moving it into full-range liquidity follows the profit rule."
+        }
+      }
+    ],
+    "decision": {
+      "action": "add_liquidity",
+      "amountUsd": 9.88,
+      "confidence": 0.75,
+      "reasoning": "The pool share is about 0.4 percent against a 10 to 40 percent band, and the 9.88 USD of realized profit belongs in the pool under the profit rule. The size is far below the impact and approval limits, so it is a low-risk step. I am passing on the small arbitrage sell because its confidence is low, the 2 percent gap could close quickly, and HBAR is falling, so the rule against chasing moves applies.",
+      "followed": [
+        "steady",
+        "yield",
+        "flows"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "Moving the 9.88 USD of sweepable profit into the pool follows the profit rule and nudges the LP share toward its 10 to 40 percent band, and the amount sits well inside the trade, daily, approval and impact limits. Passing on the arbitrage sell while HBAR is falling and the 2 percent gap may close is sound, and nothing here fights the moderate profile."
+    },
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1621,
+        "outputTokens": 317,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1604,
+        "outputTokens": 624,
+        "searches": 0
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1618,
+        "outputTokens": 850,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1976,
+        "outputTokens": 455,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22242,
+        "outputTokens": 349,
+        "searches": 1
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1849,
+        "outputTokens": 555,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2834,
+        "outputTokens": 192,
+        "searches": 0
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1706,
+        "outputTokens": 221,
+        "searches": 0
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1621,
+        "outputTokens": 317,
+        "searches": 0,
+        "costUsd": 0.00032060000000000004
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1604,
+        "outputTokens": 624,
+        "searches": 0,
+        "costUsd": 0.0004724
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1618,
+        "outputTokens": 850,
+        "searches": 0,
+        "costUsd": 0.0005868
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1976,
+        "outputTokens": 455,
+        "searches": 0,
+        "costUsd": 0.00042510000000000003
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22242,
+        "outputTokens": 349,
+        "searches": 1,
+        "costUsd": 0.057974000000000005
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1849,
+        "outputTokens": 555,
+        "searches": 0,
+        "costUsd": 0.00046239999999999996
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2834,
+        "outputTokens": 192,
+        "searches": 0,
+        "costUsd": 0.015176
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1706,
+        "outputTokens": 221,
+        "searches": 0,
+        "costUsd": 0.011244
+      }
+    ],
+    "modelCostUsd": 0.08666130000000001,
+    "chargeUsd": 0.11265969000000002
+  },
+  "outcome": {
+    "status": "executed",
+    "tx": "https://hashscan.io/testnet/transaction/0x7b532e341537f852ae5f46a537534153766fc984e7a4bc50f62b9c729f6ec113",
+    "detail": "added 9.88 USD to the pool as full-range liquidity",
+    "guardNotes": []
+  },
+  "hcs": {
+    "topicId": "0.0.11731355",
+    "sequence": 4,
+    "url": "https://hashscan.io/testnet/topic/0.0.11731355"
+  }
+}
