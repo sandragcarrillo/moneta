@@ -10,7 +10,8 @@ import { CHAIN_ID, erc20Abi, vaultAbi } from "@/lib/chain";
 import { send, read, reason } from "@/lib/tx";
 import { ADVISOR_NAME, PROFILE_LINE, ago, pct, short, usd } from "@/lib/content";
 import { Acta, ActaSkeleton } from "./acta";
-import { Offline } from "./live";
+import { Offline, NetworkChip } from "./live";
+import { Seal } from "./seal";
 import { ConnectButton } from "./connect";
 
 export function Dashboard({ name }: { name: string }) {
@@ -31,9 +32,14 @@ export function Dashboard({ name }: { name: string }) {
   return (
     <div>
       <header className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <p className="label">Investor agent · ERC-8004 #{a.agentId}</p>
-          <h1 className="display mt-2 break-all text-[clamp(2.4rem,5.4vw,4.4rem)]">{a.name ?? a.label}</h1>
+        <div className="flex min-w-0 items-center gap-5 md:gap-7">
+          <Seal seed={a.name ?? a.vault} size={96} layers={3} detail={80} />
+          <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-3">
+            <NetworkChip label={a.networkLabel} />
+            <span>Investor agent · ERC-8004 #{a.agentId}</span>
+          </p>
+          <h1 className="display mt-3 break-all text-[clamp(2.4rem,5.4vw,4.6rem)]">{a.name ?? a.label}</h1>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-ink-2">
             <span>
               Owner <span className="num">{short(a.owner)}</span>
@@ -42,16 +48,17 @@ export function Dashboard({ name }: { name: string }) {
             <Ext href={a.links.vault}>Vault</Ext>
             {a.links.created && <Ext href={a.links.created}>Created</Ext>}
           </p>
+          </div>
         </div>
         {data.length > 1 && (
-          <div className="flex rounded-[12px] bg-[rgb(60_48_24/0.06)] p-1" role="tablist">
+          <div className="flex rounded-full bg-wash p-1" role="tablist">
             {data.map((d, i) => (
               <button
                 key={d.network}
                 role="tab"
                 aria-selected={i === tab}
                 onClick={() => setTab(i)}
-                className={`rounded-[9px] px-4 py-2 text-[14px] transition-colors ${i === tab ? "bg-paper text-ink shadow-[0_0_0_1px_rgb(60_48_24/0.1),0_2px_6px_-3px_rgb(60_48_24/0.2)]" : "text-ink-2 hover:text-ink"}`}
+                className={`rounded-full px-4 py-2 text-[14px] transition-colors ${i === tab ? "bg-paper text-ink shadow-[0_0_0_1px_var(--rule),0_2px_6px_-3px_rgb(var(--shade)/0.3)]" : "text-ink-2 hover:text-ink"}`}
               >
                 {d.networkLabel}
               </button>
@@ -117,6 +124,8 @@ function Portfolio({ a, v }: { a: Agent; v: LiveVault }) {
         </p>
       </div>
 
+      <History a={a} />
+
       <div className="mt-7">
         <div className="relative h-3 overflow-hidden rounded-full bg-[var(--rule)]">
           <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--verdigris)] transition-[width] duration-500" style={{ width: `${Math.min(100, share * 100)}%` }} />
@@ -141,6 +150,48 @@ function Portfolio({ a, v }: { a: Agent; v: LiveVault }) {
         <Stat k={`In ${a.asset}`} v={pct(share)} />
       </dl>
     </section>
+  );
+}
+
+/** Portfolio value at each committee cycle, oldest to newest. */
+function History({ a }: { a: Agent }) {
+  const pts = (a.cycles ?? [])
+    .filter((c) => c.portfolioUsd != null)
+    .map((c) => ({ t: +new Date(c.at), v: c.portfolioUsd! }))
+    .sort((x, y) => x.t - y.t);
+  if (pts.length < 2) return null;
+  const W = 600;
+  const H = 120;
+  const t0 = pts[0].t;
+  const t1 = pts[pts.length - 1].t;
+  const lo = Math.min(...pts.map((p) => p.v));
+  const hi = Math.max(...pts.map((p) => p.v));
+  const pad = (hi - lo) * 0.15 || hi * 0.01 || 1;
+  const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * W;
+  const y = (v: number) => H - ((v - (lo - pad)) / (hi + pad - (lo - pad))) * H;
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join("");
+  const change = pts[pts.length - 1].v - pts[0].v;
+  return (
+    <figure className="mt-6">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-28 w-full overflow-visible" role="img" aria-label={`Portfolio across ${pts.length} cycles`}>
+        <defs>
+          <linearGradient id="hist" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--verdigris)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--verdigris)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${line}L${W} ${H}L0 ${H}Z`} fill="url(#hist)" />
+        <path d={line} fill="none" stroke="var(--verdigris)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      </svg>
+      <figcaption className="label mt-2 flex justify-between">
+        <span>
+          {pts.length} cycles since {new Date(t0).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+        </span>
+        <span className="num">
+          {usd(pts[0].v, 0)} → <span className={change >= 0 ? "text-verdigris" : "text-rust"}>{usd(pts[pts.length - 1].v, 0)} USD</span>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -232,7 +283,7 @@ function Team({ a }: { a: Agent }) {
       {a.profile && <p className="mt-1 text-[13.5px] text-ink-2">{PROFILE_LINE[a.profile]}</p>}
       <ul className="mt-4 flex flex-wrap gap-2">
         {a.team.advisors.map((r) => (
-          <li key={r} className="rounded-full bg-[rgb(60_48_24/0.06)] px-3 py-1 text-[13px]">
+          <li key={r} className="rounded-full bg-wash px-3 py-1 text-[13px]">
             {ADVISOR_NAME[r] ?? r}
           </li>
         ))}

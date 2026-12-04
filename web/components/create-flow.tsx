@@ -10,6 +10,7 @@ import { CHAIN_ID, NETWORK_INFO, erc20Abi, factoryAbi } from "@/lib/chain";
 import { send, read, reason } from "@/lib/tx";
 import { ADVISORS, PACES, PROFILE_LINE, QUESTIONS, pct, usd } from "@/lib/content";
 import { ConnectButton } from "./connect";
+import { Seal } from "./seal";
 
 const STEPS = ["Profile", "Team", "Vault", "Create"] as const;
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,30})[a-z0-9]$/;
@@ -58,10 +59,13 @@ export function CreateFlow() {
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-14">
       <div className="min-w-0">
-        <ol className="mb-10 flex flex-wrap gap-x-6 gap-y-2 text-[14px]" aria-label="Steps">
+        <div className="mb-3 h-[3px] overflow-hidden rounded-full bg-wash" aria-hidden>
+          <div className="h-full rounded-full bg-verdigris transition-[width] duration-500 ease-out" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+        </div>
+        <ol className="mb-12 flex flex-wrap gap-x-6 gap-y-2 text-[14px]" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li key={s} className={`flex items-center gap-2 ${i === step ? "text-ink" : i < step ? "text-verdigris" : "text-ink-3"}`} aria-current={i === step ? "step" : undefined}>
-              <span className={`grid size-6 place-items-center rounded-full text-[12px] ${i === step ? "bg-ink text-[#f7f4ec]" : i < step ? "bg-verdigris-soft" : "shadow-[inset_0_0_0_1px_var(--rule-strong)]"}`}>
+              <span className={`grid size-6 place-items-center rounded-full text-[12px] ${i === step ? "bg-ink text-on-ink" : i < step ? "bg-verdigris-soft" : "shadow-[inset_0_0_0_1px_var(--rule-strong)]"}`}>
                 {i < step ? <Check size={12} weight="bold" aria-hidden /> : i + 1}
               </span>
               {s}
@@ -117,7 +121,7 @@ export function CreateFlow() {
                   >
                     <span className="flex items-center justify-between">
                       <span className="font-medium">{a.name}</span>
-                      <span className={`grid size-5 place-items-center rounded-[6px] ${on ? "bg-[var(--verdigris)] text-white" : "shadow-[inset_0_0_0_1px_var(--rule-strong)]"}`}>
+                      <span className={`grid size-5 place-items-center rounded-[6px] ${on ? "bg-verdigris text-on-accent" : "shadow-[inset_0_0_0_1px_var(--rule-strong)]"}`}>
                         {on && <Check size={12} weight="bold" aria-hidden />}
                       </span>
                     </span>
@@ -174,7 +178,7 @@ export function CreateFlow() {
             <label htmlFor="label" className="mt-10 block text-[16px] font-medium">
               Name
             </label>
-            <div className="mt-3 flex items-center overflow-hidden rounded-[10px] bg-paper shadow-[inset_0_0_0_1px_var(--rule-strong)] focus-within:shadow-[inset_0_0_0_1.5px_var(--verdigris)]">
+            <div className="mt-3 flex items-center overflow-hidden rounded-[12px] bg-paper shadow-[inset_0_0_0_1px_var(--rule-strong)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--verdigris),0_0_0_4px_var(--glow)]">
               <input
                 id="label"
                 value={label}
@@ -239,11 +243,18 @@ export function CreateFlow() {
       </div>
 
       <aside className="lg:sticky lg:top-24 lg:self-start">
-        <div className="panel p-6">
-          <p className="label">Your agent</p>
+        <div className="plate">
+        <div className="plate-core p-6">
+          <div className="flex items-center gap-4 border-b rule pb-5">
+            <Seal seed={LABEL_RE.test(label) ? `${label}.moneta.eth` : "your-agent"} size={64} layers={3} detail={60} />
+            <div className="min-w-0">
+              <p className="label">Your agent</p>
+              <p className="num mt-0.5 truncate text-[14.5px]">{LABEL_RE.test(label) ? `${label}.moneta.eth` : "name.moneta.eth"}</p>
+            </div>
+          </div>
           {policy ? (
             <>
-              <p className="display mt-1 text-[30px] capitalize">{policy.profile}</p>
+              <p className="display mt-5 text-[30px] capitalize">{policy.profile}</p>
               <p className="mt-1 text-[13.5px] text-ink-2">{PROFILE_LINE[policy.profile]}</p>
               <dl className="mt-5 space-y-1.5 text-[13.5px]">
                 <Line k={`In the asset`} v={`${pct(policy.assetBand[0])} to ${pct(policy.assetBand[1])}`} />
@@ -271,8 +282,9 @@ export function CreateFlow() {
               </div>
             </>
           ) : (
-            <p className="mt-2 text-[14px] text-ink-3">Answer the questions to see your profile and what the agent will cost.</p>
+            <p className="mt-5 text-[14px] text-ink-3">Answer the questions to see your profile and what the agent will cost. Its seal changes with the name you give it.</p>
           )}
+        </div>
         </div>
       </aside>
     </div>

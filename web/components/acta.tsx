@@ -10,7 +10,7 @@ export function ActionTag({ action, amountUsd, size = "sm" }: { action: string; 
   const tone = action === "buy" ? "text-verdigris" : action === "sell" ? "text-rust" : action === "hold" || action === "none" ? "text-ink-3" : "text-ink";
   const big = size === "lg";
   return (
-    <span className={`${tone} ${big ? "display text-[34px] md:text-[40px]" : "font-medium"}`}>
+    <span className={`${tone} whitespace-nowrap ${big ? "display text-[34px] md:text-[40px]" : "font-medium"}`}>
       {verb(action)}
       {amountUsd > 0 && <span className={big ? "" : "num"}> {usd(amountUsd, 0)} USD</span>}
     </span>
@@ -65,7 +65,7 @@ export function Acta({ cycle, network, compact = false }: { cycle: Cycle; networ
           </p>
         </div>
         <span
-          className={`rounded-full px-2.5 py-1 text-[12.5px] ${executed ? "bg-verdigris-soft text-verdigris" : cycle.outcome === "queued" ? "bg-[var(--amber-soft)] text-[var(--amber)]" : "bg-[rgb(23_23_27/0.05)] text-ink-2"}`}
+          className={`rounded-full px-2.5 py-1 text-[12.5px] ${executed ? "bg-verdigris-soft text-verdigris" : cycle.outcome === "queued" ? "bg-amber-soft text-amber" : "bg-wash text-ink-2"}`}
         >
           {cycle.outcome === "queued" ? "waiting for your approval" : cycle.outcome}
         </span>
@@ -101,7 +101,7 @@ export function Acta({ cycle, network, compact = false }: { cycle: Cycle; networ
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t rule bg-[rgb(60_48_24/0.025)] px-5 py-3 text-[12.5px] text-ink-3 md:px-6">
+      <footer className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t rule bg-paper-2 px-5 py-3 text-[12.5px] text-ink-3 md:px-6">
         <span>
           Cost <span className="num text-ink-2">{usd(cycle.chargeUsd, 4)} USD</span>
         </span>

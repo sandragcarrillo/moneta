@@ -3,36 +3,22 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "@phosphor-icons/react";
 import { api, isLive, type Agent } from "@/lib/api";
-import { usd, ago } from "@/lib/content";
+import { usd, ago, pct } from "@/lib/content";
 import { Acta, ActaSkeleton, ActionTag } from "./acta";
+import { Seal } from "./seal";
 
 export function useAgents(owner?: string) {
   return useQuery({ queryKey: ["agents", owner ?? "all"], queryFn: () => api.agents(owner), refetchInterval: 30_000 });
 }
 
-/** The most recent committee cycle across every agent Moneta runs. */
+/** The most recent committee cycle across every agent Moneta runs, as a full record. */
 export function LatestActa() {
   const { data, error } = useAgents();
   if (error) return <Offline />;
   if (!data) return <ActaSkeleton />;
   const latest = data.filter((a) => a.lastCycle).sort((a, b) => +new Date(b.lastCycle!.at) - +new Date(a.lastCycle!.at))[0];
   if (!latest) return <p className="panel p-6 text-ink-2">No cycles yet.</p>;
-  return (
-    <div>
-      <p className="label mb-2 flex items-center justify-between">
-        <span>
-          Latest decision by{" "}
-          <Link className="text-ink hover:text-verdigris" href={`/agents/${latest.name ?? latest.vault}`}>
-            {latest.name ?? latest.label}
-          </Link>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-[var(--verdigris)]" aria-hidden /> live
-        </span>
-      </p>
-      <Acta cycle={latest.lastCycle!} network={latest.networkLabel} compact />
-    </div>
-  );
+  return <Acta cycle={latest.lastCycle!} network={latest.networkLabel} compact />;
 }
 
 export function Offline() {
@@ -43,14 +29,41 @@ export function Offline() {
   );
 }
 
+export function NetworkChip({ label }: { label: string }) {
+  const hedera = /hedera/i.test(label);
+  return (
+    <span className="chip">
+      <span className={`size-1.5 rounded-full ${hedera ? "bg-bronze" : "bg-verdigris"}`} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+/** Share of the vault in the asset, against the profile's band. */
+export function Allocation({ a, className = "" }: { a: Agent; className?: string }) {
+  if (!isLive(a.live) || !a.policy) return null;
+  const share = a.live.totalUsd > 0 ? a.live.assetUsd / a.live.totalUsd : 0;
+  const [lo, hi] = a.policy.assetBand;
+  const inside = share >= lo - 0.005 && share <= hi + 0.005;
+  return (
+    <span className={`relative block h-1.5 rounded-full bg-wash ${className}`} title={`${pct(share)} in ${a.asset}, target ${pct(lo)} to ${pct(hi)}`}>
+      <span className="absolute inset-y-0 rounded-full bg-[color-mix(in_oklab,var(--verdigris)_22%,transparent)]" style={{ left: `${lo * 100}%`, width: `${(hi - lo) * 100}%` }} />
+      <span
+        className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-[var(--paper)] ${inside ? "bg-verdigris" : "bg-amber"}`}
+        style={{ left: `${Math.min(100, share * 100)}%` }}
+      />
+    </span>
+  );
+}
+
 export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; empty?: React.ReactNode }) {
   if (!agents)
     return (
       <div className="panel divide-y divide-[var(--rule)]">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex gap-6 p-5">
+          <div key={i} className="flex items-center gap-5 p-5">
+            <div className="skeleton size-10 rounded-full" />
             <div className="skeleton h-4 w-40" />
-            <div className="skeleton h-4 w-24" />
             <div className="skeleton ml-auto h-4 w-20" />
           </div>
         ))}
@@ -59,10 +72,10 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
   if (!agents.length) return <>{empty}</>;
   return (
     <div className="panel overflow-hidden">
-      <div className="hidden grid-cols-[1.4fr_1fr_0.9fr_1.3fr_0.8fr_24px] gap-4 border-b rule px-5 py-3 text-[12.5px] text-ink-3 md:grid">
+      <div className="hidden grid-cols-[1.6fr_1fr_1.1fr_1.2fr_0.7fr_20px] gap-5 border-b rule px-5 py-3 text-[12.5px] text-ink-3 lg:grid">
         <span>Agent</span>
         <span>Profile</span>
-        <span className="text-right">Portfolio</span>
+        <span>Portfolio and band</span>
         <span>Last decision</span>
         <span className="text-right">Budget left</span>
         <span />
@@ -72,18 +85,31 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
           <li key={`${a.network}:${a.vault}`} className="rise border-t rule first:border-t-0" style={{ ["--i" as string]: i }}>
             <Link
               href={`/agents/${a.name ?? a.vault}`}
-              className="group grid grid-cols-2 gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-[rgb(60_48_24/0.03)] md:grid-cols-[1.4fr_1fr_0.9fr_1.3fr_0.8fr_24px] md:items-center"
+              className="group grid grid-cols-[1fr_auto] gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-wash lg:grid-cols-[1.6fr_1fr_1.1fr_1.2fr_0.7fr_20px] lg:items-center lg:gap-5"
             >
-              <span>
-                <span className="block font-medium">{a.name ?? a.label}</span>
-                <span className="label">{a.networkLabel}</span>
+              <span className="flex min-w-0 items-center gap-3">
+                <Seal seed={a.name ?? a.vault} size={40} className="transition-transform duration-300 group-hover:rotate-12" />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{a.name ?? a.label}</span>
+                  <NetworkChip label={a.networkLabel} />
+                </span>
               </span>
-              <span className="text-right capitalize text-ink-2 md:text-left">
+              <span className="text-right capitalize text-ink-2 lg:text-left">
                 {a.profile ?? "unknown"}
-                {a.team && <span className="label block normal-case">{a.team.advisors.length} advisors · {a.team.tier}</span>}
+                {a.team && (
+                  <span className="label block normal-case">
+                    {a.team.advisors.length} advisors · {a.team.tier}
+                  </span>
+                )}
               </span>
-              <span className="num md:text-right">{isLive(a.live) ? `${usd(a.live.totalUsd, 0)} USD` : "unavailable"}</span>
-              <span className="text-right text-[14px] md:text-left">
+              <span className="col-span-2 lg:col-span-1">
+                <span className="num flex justify-between text-[14px]">
+                  {isLive(a.live) ? `${usd(a.live.totalUsd, 0)} USD` : "unavailable"}
+                  {isLive(a.live) && a.live.totalUsd > 0 && <span className="text-ink-3">{pct(a.live.assetUsd / a.live.totalUsd)} {a.asset}</span>}
+                </span>
+                <Allocation a={a} className="mt-2" />
+              </span>
+              <span className="text-[14px]">
                 {a.lastCycle ? (
                   <>
                     <ActionTag action={a.lastCycle.action} amountUsd={a.lastCycle.amountUsd} />
@@ -93,8 +119,8 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
                   <span className="text-ink-3">not yet</span>
                 )}
               </span>
-              <span className="num hidden text-right text-ink-2 md:block">{isLive(a.live) ? `${usd(a.live.budget.usd)}` : "–"}</span>
-              <ArrowRight size={16} className="hidden text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink md:block" aria-hidden />
+              <span className="num text-right text-ink-2">{isLive(a.live) ? `${usd(a.live.budget.usd)}` : "–"}</span>
+              <ArrowRight size={16} className="hidden text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink lg:block" aria-hidden />
             </Link>
           </li>
         ))}
@@ -107,4 +133,90 @@ export function AllAgents() {
   const { data, error } = useAgents();
   if (error) return <Offline />;
   return <AgentTable agents={data} />;
+}
+
+/** Real totals across every agent, for the strip under the hero. */
+export function Figures() {
+  const { data } = useAgents();
+  const live = data?.filter((a) => isLive(a.live)) ?? [];
+  const managed = live.reduce((s, a) => s + (isLive(a.live) ? a.live.totalUsd : 0), 0);
+  const paid = live.reduce((s, a) => s + (isLive(a.live) ? a.live.budget.totalChargedUsd : 0), 0);
+  const nets = new Set(data?.map((a) => a.network)).size;
+  const items: [string, string | null][] = [
+    ["Agents running", data ? String(data.length) : null],
+    ["Test dollars under management", data ? usd(managed, 0) : null],
+    ["Paid to advisors, per use", data ? `${usd(paid, 2)} USD` : null],
+    ["Networks", data ? String(nets) : null],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[18px] bg-[var(--rule)] shadow-[0_0_0_1px_var(--rule)] md:grid-cols-4">
+      {items.map(([k, v]) => (
+        <div key={k} className="bg-paper px-5 py-5 md:px-6">
+          <dt className="label">{k}</dt>
+          <dd className="num mt-2 text-[clamp(1.5rem,2.4vw,2rem)] leading-none tracking-[-0.03em]">{v ?? <span className="skeleton inline-block h-7 w-20" />}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Each running agent's allocation band, straight from its vault. */
+export function Bands() {
+  const { data } = useAgents();
+  const rows = data?.filter((a) => a.policy) ?? [];
+  if (!data)
+    return (
+      <div className="space-y-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton h-8 w-full" />
+        ))}
+      </div>
+    );
+  return (
+    <ul className="space-y-4">
+      {rows.slice(0, 4).map((a) => (
+        <li key={`${a.network}:${a.vault}`} className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-4 text-[13px]">
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{a.name ?? a.label}</span>
+            <span className="label">
+              <span className="capitalize">{a.profile}</span> · {pct(a.policy!.assetBand[0])} to {pct(a.policy!.assetBand[1])} {a.asset}
+            </span>
+          </span>
+          <Allocation a={a} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the last committee actually cost. */
+export function LastBill() {
+  const { data } = useAgents();
+  const latest = data?.filter((a) => a.lastCycle).sort((a, b) => +new Date(b.lastCycle!.at) - +new Date(a.lastCycle!.at))[0];
+  const c = latest?.lastCycle;
+  return (
+    <div>
+      <p className="num text-[clamp(2.4rem,4vw,3.2rem)] leading-none tracking-[-0.04em]">
+        {c ? usd(c.chargeUsd, 4) : <span className="skeleton inline-block h-10 w-36" />}
+        <span className="ml-1.5 text-[15px] text-ink-3">USD</span>
+      </p>
+      <p className="mt-2 text-[13px] text-ink-3">
+        {c ? (
+          <>
+            {latest!.name ?? latest!.label}&apos;s last cycle, {c.opinions.length} advisors plus Director{c.risk ? " and Risk" : ""}.
+            {c.paidTx && (
+              <>
+                {" "}
+                <a href={c.paidTx} target="_blank" rel="noreferrer" className="btn-line">
+                  Payment on chain
+                </a>
+              </>
+            )}
+          </>
+        ) : (
+          "Loading the last receipt"
+        )}
+      </p>
+    </div>
+  );
 }
