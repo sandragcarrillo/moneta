@@ -191,6 +191,29 @@ contract MonetaTest is Test, Deployers {
         assertTrue(hook.liquidityCounts(poolKey, address(vault)));
     }
 
+    /// Rebalancing out of the pool: removal hands both tokens back to the vault, and only the agent can do it.
+    function test_removeLiquidityReturnsBothTokensToVault() public {
+        _register();
+        vm.prank(agentKey);
+        vault.modifyLiquidity(poolKey, minTick, maxTick, 2e18, 0);
+        IERC20 t0 = IERC20(Currency.unwrap(poolKey.currency0));
+        IERC20 t1 = IERC20(Currency.unwrap(poolKey.currency1));
+        uint256 b0 = t0.balanceOf(address(vault));
+        uint256 b1 = t1.balanceOf(address(vault));
+
+        vm.expectRevert();
+        vault.modifyLiquidity(poolKey, minTick, maxTick, -1e18, 0);
+
+        vm.prank(agentKey);
+        (int128 a0, int128 a1) = vault.modifyLiquidity(poolKey, minTick, maxTick, -1e18, 0);
+        assertGt(a0, 0);
+        assertGt(a1, 0);
+        assertEq(t0.balanceOf(address(vault)), b0 + uint256(uint128(a0)));
+        assertEq(t1.balanceOf(address(vault)), b1 + uint256(uint128(a1)));
+        (, uint128 liquidity,,) = hook.stats(poolId, address(vault));
+        assertEq(liquidity, 1e18);
+    }
+
     function test_feeFloor() public {
         _register();
         _agentSwap(true, 6e18);

@@ -39,6 +39,8 @@ export function shouldRun(policy: Policy, s: Snapshot, pace: Pace): { run: boole
   const share = s.portfolio.shares.asset;
   const outOfBand = share < policy.assetBand[0] || share > policy.assetBand[1];
   if (outOfBand && hours >= cfg.bandCooldownH) reasons.push(`asset at ${(share * 100).toFixed(1)}%, outside its band for ${hours.toFixed(1)}h`);
+  const lp = s.portfolio.shares.lp;
+  if (lp > policy.lpBand[1] && hours >= cfg.bandCooldownH) reasons.push(`liquidity at ${(lp * 100).toFixed(1)}%, above its band`);
   // Profit is marked to market, so small amounts are price noise: wake only for 0.5% of the portfolio, at the band's pace.
   const profitBar = Math.max(1, s.portfolio.totalUsd * 0.005);
   if (s.pnl.sweepableUsd >= profitBar && hours >= cfg.bandCooldownH) reasons.push(`${s.pnl.sweepableUsd.toFixed(2)} USD of profit to move`);

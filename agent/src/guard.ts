@@ -22,7 +22,9 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
   if (amount < amountUsd) notes.push(`amount cut to the per-trade max (${policy.maxTradeUsd} USD)`);
 
   const room = policy.dailyCapUsd - s.limits.spentTodayUsd;
-  if (action !== "add_liquidity" && amount > room) {
+  // Moving liquidity in or out of the pool spends nothing, so the daily cap does not apply to it.
+  const liquidityMove = action === "add_liquidity" || action === "remove_liquidity";
+  if (!liquidityMove && amount > room) {
     amount = room;
     notes.push(`amount cut to what is left of the daily cap (${room.toFixed(2)} USD)`);
   }
@@ -68,6 +70,22 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
       notes.push(`amount cut to available profit plus what the band is missing (${cap.toFixed(2)} USD)`);
     }
     amount = Math.min(amount, lpRoom, 2 * Math.min(p.usd, p.assetUsd) * 0.98);
+  }
+
+  if (action === "remove_liquidity") {
+    if (p.lpUsd < MIN_ORDER_USD) return { ok: false, reason: "There is no liquidity in the pool to remove" };
+    // A pool off the market would hand back a skewed mix of USD and asset: wait for it to realign.
+    if (Math.abs(s.price.deviationPct) > MAX_PRICE_DEVIATION_PCT)
+      return { ok: false, reason: `Pool price is ${s.price.deviationPct.toFixed(1)}% away from the market; no liquidity moves until it realigns` };
+    const share = p.assetUsd / p.totalUsd;
+    const assetOutOfBand = share < policy.assetBand[0] || share > policy.assetBand[1];
+    // Down to the band floor, or further when the asset band needs what the pool holds.
+    const cap = assetOutOfBand ? p.lpUsd : p.lpUsd - policy.lpBand[0] * p.totalUsd;
+    if (cap <= 0) return { ok: false, reason: `Liquidity is at the bottom of its band (${policy.lpBand[0] * 100}%) and the asset is inside its band` };
+    if (amount > cap) {
+      amount = cap;
+      notes.push(assetOutOfBand ? `amount cut to all the liquidity in the pool (${cap.toFixed(2)} USD)` : `amount cut to keep liquidity at its band floor (${(policy.lpBand[0] * 100).toFixed(0)}%)`);
+    }
   }
 
   if (amount < MIN_ORDER_USD) return { ok: false, reason: `Final amount ${amount.toFixed(2)} USD is under the ${MIN_ORDER_USD} USD minimum` };

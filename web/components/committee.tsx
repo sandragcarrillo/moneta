@@ -8,7 +8,7 @@ import { Engraving } from "./seal";
 import { Offline, useAgents } from "./live";
 
 const tone = (action: string) =>
-  action === "buy" ? "var(--verdigris)" : action === "sell" ? "var(--rust)" : action === "add_liquidity" ? "var(--bronze)" : "var(--ink-3)";
+  action === "buy" ? "var(--verdigris)" : action === "sell" ? "var(--rust)" : action === "add_liquidity" || action === "remove_liquidity" ? "var(--bronze)" : "var(--ink-3)";
 const verb = (action: string) => action.replace(/_/g, " ");
 
 /** The latest committee across every agent, drawn as the table it sits at. */

@@ -166,6 +166,7 @@ function Moves({ a }: { a: Agent }) {
     { name: "Buy", rule: `Up to $${money(p.maxTradeUsd)} per trade and $${money(p.dailyCapUsd)} a day. Above $${money(p.approvalAboveUsd)} it waits for your signature.` },
     { name: "Sell", rule: `Same limits, paid in ${a.asset}. Brings crypto back inside the ${band(p.assetBand)} band when it drifts.` },
     { name: "Move profit to pool", rule: "Realized profit becomes full-range liquidity in the Moneta pool and earns its fees." },
+    { name: "Pull from pool", rule: `Takes liquidity back to the vault when it sits above the ${band(p.lpBand)} pool band or the portfolio needs it.` },
     { name: "Hold", rule: "When the market did not move enough, the committee is not woken and nothing is spent." },
   ];
   return (
@@ -178,7 +179,7 @@ function Moves({ a }: { a: Agent }) {
       </div>
       <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))]">
         {moves.map((m) => (
-          <div key={m.name} className="mx-well">
+          <div key={m.name} className="mx-well last:col-[1/-1]">
             <p className="text-[15px] font-semibold">{m.name}</p>
             <p className="mt-1 text-[13px] leading-[1.45] text-mx-soft">{m.rule}</p>
           </div>
@@ -193,13 +194,14 @@ function Moves({ a }: { a: Agent }) {
 
 // ---------------------------------------------------------------- one cycle, step by step
 
-const verb = (action: string) => (action === "add_liquidity" ? "Move to pool" : cap(action));
+const verb = (action: string) => (action === "add_liquidity" ? "Move to pool" : action === "remove_liquidity" ? "Pull from pool" : cap(action));
 
 function decisionLine(c: Cycle, asset: string) {
   const amt = money(c.amountUsd);
   if (c.action === "buy") return `Buy ${asset} with ${amt} mUSD.`;
   if (c.action === "sell") return `Sell ${amt} USD of ${asset}.`;
   if (c.action === "add_liquidity") return `Move ${amt} mUSD of profit to the pool.`;
+  if (c.action === "remove_liquidity") return `Take ${amt} USD of liquidity out of the pool.`;
   return "Hold.";
 }
 
@@ -209,6 +211,7 @@ export function cycleSummary(c: Cycle, asset: string): { what: string; pill: str
   const hook = /MonetaHook/i.test(c.detail ?? "");
   switch (c.outcome) {
     case "executed":
+      if (c.action === "remove_liquidity") return { what: `Pulled ${amt} from the pool`, pill: "Done", tone: "ok" };
       return c.action === "add_liquidity"
         ? { what: `Moved ${amt} of profit to pool`, pill: "Done", tone: "ok" }
         : { what: `${c.action === "buy" ? "Bought" : "Sold"} ${amt} of ${asset}`, pill: "Done", tone: "ok" };

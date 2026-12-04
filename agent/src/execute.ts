@@ -36,6 +36,32 @@ export async function execute(order: Order, policy: Policy, s: Snapshot): Promis
       return { status: "executed", tx: hashscanTx(hash), detail: `added ${order.amountUsd} USD to the pool as full-range liquidity` };
     }
 
+    if (order.action === "remove_liquidity") {
+      // Everything when the order covers (almost) the whole position, so no dust is left behind.
+      const all = order.amountUsd >= s.portfolio.lpUsd * 0.99;
+      const wanted = liquidityForUsd(order.amountUsd, s.raw.sqrtPriceX96);
+      const liquidity = all || wanted > s.raw.lpLiquidity ? s.raw.lpLiquidity : wanted;
+      const { request, result } = await publicClient.simulateContract({
+        account: agent.account,
+        address: d.vault,
+        abi: vaultAbi,
+        functionName: "modifyLiquidity",
+        args: [poolKey, MIN_TICK, MAX_TICK, -liquidity, `0x${"0".repeat(64)}`],
+      });
+      const hash = await agent.writeContract(request);
+      const r = await publicClient.waitForTransactionReceipt({ hash });
+      if (r.status !== "success") return { status: "failed", tx: hashscanTx(hash), detail: "the transaction reverted" };
+      const [a0, a1] = result as readonly [bigint, bigint];
+      const [usdRaw, assetRaw] = usdIsToken0 ? [a0, a1] : [a1, a0];
+      const usdBack = Number(usdRaw) / 10 ** DECIMALS.mUSD;
+      const assetBack = Number(assetRaw) / 10 ** DECIMALS.asset;
+      return {
+        status: "executed",
+        tx: hashscanTx(hash),
+        detail: `took ${all ? "all the" : `${order.amountUsd} USD of`} liquidity out of the pool: ${usdBack.toFixed(2)} USD and ${assetBack.toFixed(4)} ${ASSET.symbol} back in the vault`,
+      };
+    }
+
     const buying = order.action === "buy";
     const amountIn = buying
       ? BigInt(Math.floor(order.amountUsd * 10 ** DECIMALS.mUSD))
