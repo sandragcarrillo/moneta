@@ -14,6 +14,7 @@ import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {MonetaHook} from "../src/MonetaHook.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {MonetaVault, IIdentityRegistry} from "../src/MonetaVault.sol";
 import {MockIdentityRegistry} from "./mocks/MockIdentityRegistry.sol";
 
@@ -29,6 +30,7 @@ contract MonetaTest is Test, Deployers {
     address owner = makeAddr("owner");
     address agentKey = makeAddr("agent");
     address admin = makeAddr("admin");
+    address treasury = makeAddr("treasury");
 
     int24 constant SPACING = 60;
     int24 minTick;
@@ -70,7 +72,9 @@ contract MonetaTest is Test, Deployers {
         manager.initialize(poolKey, SQRT_PRICE_1_1);
         modifyLiquidityRouter.modifyLiquidity(poolKey, ModifyLiquidityParams(minTick, maxTick, 1000e18, 0), "");
 
-        vault = new MonetaVault(manager, hook, IIdentityRegistry(address(registry)), owner, agentKey);
+        vault = new MonetaVault(
+            manager, hook, IIdentityRegistry(address(registry)), owner, agentKey, IERC20(Currency.unwrap(currency0)), treasury
+        );
         MockERC20(Currency.unwrap(currency0)).mint(address(vault), 1000e18);
         MockERC20(Currency.unwrap(currency1)).mint(address(vault), 1000e18);
 
@@ -320,5 +324,96 @@ contract MonetaTest is Test, Deployers {
         vm.prank(owner);
         vm.expectRevert(MonetaVault.AlreadyRegistered.selector);
         vault.registerIdentity("again");
+    }
+
+    // ------------------------------------------------------------------ operating budget
+
+    function _budgetSetup() internal {
+        vm.startPrank(owner);
+        vault.setBudgetTerms(50e18, 1e18);
+        vault.allocateBudget(20e18);
+        vm.stopPrank();
+    }
+
+    function test_agentPaysCycleFromBudget() public {
+        _budgetSetup();
+        bytes32 receiptHash = keccak256("receipt");
+        vm.prank(agentKey);
+        vault.payCycle(0.5e18, receiptHash);
+        assertEq(vault.budget(), 19.5e18);
+        assertEq(vault.totalCharged(), 0.5e18);
+        assertEq(MockERC20(Currency.unwrap(currency0)).balanceOf(treasury), 0.5e18);
+    }
+
+    function test_cycleChargeCappedByOwner() public {
+        _budgetSetup();
+        vm.prank(agentKey);
+        vm.expectRevert(abi.encodeWithSelector(MonetaVault.ExceedsMaxCharge.selector, 2e18, 1e18));
+        vault.payCycle(2e18, bytes32(0));
+    }
+
+    function test_cannotChargeMoreThanBudget() public {
+        vm.startPrank(owner);
+        vault.setBudgetTerms(50e18, 10e18);
+        vault.allocateBudget(1e18);
+        vm.stopPrank();
+        vm.prank(agentKey);
+        vm.expectRevert(abi.encodeWithSelector(MonetaVault.ExceedsBudget.selector, 2e18, 1e18));
+        vault.payCycle(2e18, bytes32(0));
+    }
+
+    function test_agentCannotTradeTheBudget() public {
+        // Reserve almost all of currency0: a 50e18 sell of currency0 would dip into the budget.
+        vm.startPrank(owner);
+        vault.setBudgetTerms(2000e18, 1e18);
+        vault.allocateBudget(990e18);
+        vm.stopPrank();
+        vm.prank(agentKey);
+        vm.expectRevert();
+        vault.swap(poolKey, true, 50e18, 0);
+        // Selling currency1 for currency0 only adds to the balance: allowed.
+        vm.prank(agentKey);
+        vault.swap(poolKey, false, 10e18, 0);
+    }
+
+    function test_refillOnlyUpToCap() public {
+        _budgetSetup();
+        vm.prank(agentKey);
+        vault.refillBudget(30e18);
+        assertEq(vault.budget(), 50e18);
+        vm.prank(agentKey);
+        vm.expectRevert(abi.encodeWithSelector(MonetaVault.ExceedsBudgetCap.selector, 51e18, 50e18));
+        vault.refillBudget(1e18);
+    }
+
+    function test_cannotAllocateUnbackedBudget() public {
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(MonetaVault.BudgetTouched.selector, 1000e18, 1001e18));
+        vault.allocateBudget(1001e18);
+    }
+
+    function test_ownerReleasesAndWithdrawsUnusedBudget() public {
+        _budgetSetup();
+        vm.startPrank(owner);
+        vault.releaseBudget(20e18);
+        vault.withdraw(Currency.unwrap(currency0), owner, 20e18);
+        vm.stopPrank();
+        assertEq(vault.budget(), 0);
+        assertEq(MockERC20(Currency.unwrap(currency0)).balanceOf(owner), 20e18);
+    }
+
+    function test_withdrawBelowBudgetShrinksIt() public {
+        _budgetSetup();
+        vm.prank(owner);
+        vault.withdraw(Currency.unwrap(currency0), owner, 990e18);
+        assertEq(vault.budget(), 10e18);
+    }
+
+    function test_onlyAgentPaysAndRefills() public {
+        _budgetSetup();
+        vm.expectRevert(MonetaVault.NotAgent.selector);
+        vault.payCycle(1, bytes32(0));
+        vm.expectRevert(MonetaVault.NotAgent.selector);
+        vault.refillBudget(1);
     }
 }

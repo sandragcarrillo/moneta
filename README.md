@@ -6,7 +6,7 @@ Built for ETHGlobal Agentic Markets (Dec 3 to 10, 2026).
 
 ## Status
 
-M1 (contracts) and M2 (the agent and its advisor committee) are done and running on Hedera testnet. Next up: monthly advisor subscriptions plus ENS (M3), MCP and the web app (M4), and a post-quantum key for owner actions (M5).
+M1 (contracts), M2 (the agent and its committee) and most of M3 (six advisors, usage billing, event-driven pace) run on Hedera testnet and Sepolia. Next up: ENS names for the agent and its advisors (rest of M3), the creation flow, dashboard and MCP server (M4), and a post-quantum key for owner actions (M5).
 
 ## Uniswap v4 on Hedera
 
@@ -17,7 +17,7 @@ Uniswap v4 has no official deployment on Hedera, so we deployed v4-core ourselve
 | Contract | What it does |
 |---|---|
 | [`MonetaHook`](contracts/src/MonetaHook.sol) | Sets a dynamic LP fee per trader. Agents with an ERC-8004 identity get a discount, and so do agents with volume and agents that keep full-range liquidity committed. Also enforces a per-agent price-impact guardrail inside the pool |
-| [`MonetaVault`](contracts/src/MonetaVault.sol) | Holds the owner's funds. The agent can only trade allowed pools, under a max per trade and a daily cap. Trades above a threshold wait for the owner's approval. The vault owns the agent's ERC-8004 identity |
+| [`MonetaVault`](contracts/src/MonetaVault.sol) | Holds the owner's funds. The agent can only trade allowed pools, under a max per trade and a daily cap. Trades above a threshold wait for the owner's approval. The vault owns the agent's ERC-8004 identity. It also keeps an operating budget, a separate box inside the USD balance that only pays for the agent's cycles (see Billing) |
 
 ### Fees in the mUSD/mHBAR pool
 
@@ -54,8 +54,11 @@ Addresses are in [`contracts/deployments/hedera-testnet.json`](contracts/deploym
 |---|---|
 | PoolManager (v4-core) | [`0x534e6C40D12df26E6944d6e0ca9970C983eD2210`](https://hashscan.io/testnet/contract/0x534e6C40D12df26E6944d6e0ca9970C983eD2210) |
 | MonetaHook | [`0xAEf0a6910FfcB72426fB666eb8D8c76dd9f8e5c0`](https://hashscan.io/testnet/contract/0xAEf0a6910FfcB72426fB666eb8D8c76dd9f8e5c0) |
-| MonetaVault | [`0xF88fa4543fc3108FFc018Ec4b05168259eA88B9F`](https://hashscan.io/testnet/contract/0xF88fa4543fc3108FFc018Ec4b05168259eA88B9F) |
-| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #255 |
+| MonetaVault (v2, with the operating budget) | [`0x180dDef58C9C53597b44de15cffDB21Fa7108f59`](https://hashscan.io/testnet/contract/0x180dDef58C9C53597b44de15cffDB21Fa7108f59) |
+| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #266 |
+| Moneta treasury (receives cycle payments) | [`0xAaab63D36a92410A934F44D2B3f3d5e27eF339bc`](https://hashscan.io/testnet/account/0xAaab63D36a92410A934F44D2B3f3d5e27eF339bc) |
+
+The demo transactions below ran on the first vault ([`0xF88f…8B9F`](https://hashscan.io/testnet/contract/0xF88fa4543fc3108FFc018Ec4b05168259eA88B9F), agent #255), before the operating budget existed.
 
 ### Demo transactions
 
@@ -73,10 +76,10 @@ The same contracts on Ethereum Sepolia, against Uniswap's official v4 PoolManage
 |---|---|
 | PoolManager (official Uniswap v4) | [`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`](https://sepolia.etherscan.io/address/0xE03A1074c86CFeDd5C142C4F04F1a1536e203543) |
 | MonetaHook | [`0x01ebBb0f1E7a9F4aD8eE2970026b95FaBB64A5c0`](https://sepolia.etherscan.io/address/0x01ebBb0f1E7a9F4aD8eE2970026b95FaBB64A5c0) |
-| MonetaVault | [`0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8`](https://sepolia.etherscan.io/address/0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8) |
+| MonetaVault (v2) | [`0x9c79CD7325D1a3b268Bc391bad9A4a3C06023C54`](https://sepolia.etherscan.io/address/0x9c79CD7325D1a3b268Bc391bad9A4a3C06023C54) |
 | mUSD / mETH | [`0x6feC…86fc`](https://sepolia.etherscan.io/address/0x6feC881782EF0A266c8bF8e89FabA4AB465886fc) / [`0xF68E…2f75`](https://sepolia.etherscan.io/address/0xF68ED0e23de3271E9e175a39a1E2749803132f75) |
-| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://sepolia.etherscan.io/address/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #11625 |
-| Sample cycle | Steady and Trend both proposed a 130 USD ETH buy (16.7% in ETH, band floor 25%), under the pool's 135 USD impact limit. The Director bought, Risk approved. [tx](https://sepolia.etherscan.io/tx/0xaac883e01316599028875f22da34a6e7809044cc058e65e934d50bbc617fd6df) |
+| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://sepolia.etherscan.io/address/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #11627 |
+| Sample cycle | ETH at 16.6% of the portfolio (band floor 25%), down 8% in three days. Steady proposed a 120 USD buy, Trend and News said hold. The Director bought 100 USD as a small rebalance step, Risk approved. [swap](https://sepolia.etherscan.io/tx/0xc1dd6fcc89c80ff43305c49ff883dc212d8043c4d9d37d3f2d8e0e58c1aac66d), then the agent paid 0.048 USD for the cycle from the operating budget: [payment](https://sepolia.etherscan.io/tx/0xecf807448365e123e920e259510b56bb741295e36bbb94ad698cf0af965aa799) |
 
 The agent uses the same key on both networks. Deploy with `--skip-simulation`: contract creation on Sepolia costs several times what Foundry's local simulation estimates.
 
@@ -84,32 +87,90 @@ Why test tokens instead of Sepolia's faucet USDC and WETH: the hook only attache
 
 ## The agent
 
-`agent/` is the runtime (TypeScript, viem, Hedera SDK, Claude). One cycle:
+`agent/` is the runtime (TypeScript, viem, Hedera SDK, Claude). It runs on either network: `MONETA_NETWORK=hedera-testnet` (default, HBAR) or `sepolia` (ETH).
 
-1. **Profile, by code.** The owner answers five questions. [`profile.ts`](agent/src/profile.ts) scores them into conservative, moderate or aggressive, each with allocation bands (share in HBAR, share in the pool), trade limits and a max price impact. [`apply-profile.ts`](agent/src/apply-profile.ts) writes the limits to the vault. No model touches this step.
-2. **Snapshot.** Balances, pool price read from PoolManager storage, live HBAR/USD and its 7-day history from Hedera's mirror node, the hook's fee quote, how much the pool can absorb under the impact limit, profit against the starting value.
-3. **Committee, on Claude.** The advisors the profile hires (Steady, Trend, Opportunities) each give an opinion in parallel. The Director weighs them and decides one move: buy HBAR, sell HBAR, move profit into the pool, or hold. Risk approves or vetoes. All structured output.
+### One cycle
+
+1. **Profile, by code.** The owner answers five questions. [`profile.ts`](agent/src/profile.ts) scores them into conservative, moderate or aggressive, each with allocation bands (share in the asset, share in the pool), trade limits, a max price impact and a suggested team. [`apply-profile.ts`](agent/src/apply-profile.ts) writes the limits to the vault. No model touches this step.
+2. **Snapshot.** Balances, pool price read from PoolManager storage, the live price and its 7-day history (Hedera mirror node or Chainlink), the hook's fee quote, how much the pool can absorb under the impact limit, profit against the starting value, the operating budget.
+3. **Committee, on Claude.** The advisors the owner hired each give an opinion in parallel. The Director weighs them and decides one move: buy, sell, move profit into the pool, or hold. Risk approves or vetoes. All structured output.
 4. **Guard, by code.** [`guard.ts`](agent/src/guard.ts) clamps the order to the bands, the daily cap and the pool's impact limit, and blocks trading while the pool price is more than 3% away from the market.
 5. **Execute.** The agent's own key calls the vault. The vault enforces its on-chain limits and the hook enforces the impact guardrail.
-6. **Log.** Every cycle (opinions, decision, veto, outcome, tx) goes to an HCS topic only the agent's key can write to.
+6. **Pay.** The agent pays Moneta for the models it used, from the operating budget (see Billing).
+7. **Log.** Every cycle (opinions, decision, veto, outcome, receipt, payment) goes to an HCS topic only the agent's key can write to.
 
-Profit has one destination: the pool. Gains are measured against the starting value and moved in as full-range liquidity, which earns fees and, after it ages, lowers the agent's swap fee.
+### The six advisors
+
+Each advisor gets its own data, not the same snapshot in a different hat.
+
+| Advisor | Looks at | Source |
+|---|---|---|
+| Steady | The owner's bands, a USD buffer, whether fees and price impact eat the expected gain | Vault balances, profile, pool depth |
+| Trend | Price momentum at 1h, 6h, 24h, 3d and 7d | Mirror node or Chainlink history |
+| Opportunities | The pool drifting from the market, sharp drops inside longer uptrends, profit ready to sweep. Sizes small | PoolManager storage, live price and history |
+| Yield | What the pool pays, fees earned by our position, how far the agent is from each hook discount | Hook stats and config, fee growth from PoolManager storage |
+| Flows | Activity on the asset's main network: transactions per block and staking (Hedera), base fee and block fullness (Ethereum) | Hedera mainnet mirror node, Ethereum mainnet `eth_feeHistory` |
+| News | Listings, outages, regulation, unlocks in the last 72 hours | Claude web search, cached for 12 hours |
+
+Suggested teams: conservative hires Steady and Yield, moderate adds Trend and News, aggressive hires all six. The owner can change it.
+
+### Billing: pay for what the models use
+
+The owner deposits once. The vault splits the deposit into two boxes: capital the agent invests, and an operating budget that only pays for cycles. The agent cannot trade the budget: the vault checks after every swap and liquidity move that the USD balance still covers it.
+
+- After each cycle the agent calls `payCycle(amount, receiptHash)`: model cost at list price plus a 30% margin goes to Moneta's treasury, and the hash commits to the itemized receipt (tokens per seat, model, searches).
+- The owner caps what one cycle may cost (`maxChargePerCycle`) and how large the budget may grow (`budgetCap`). Anything above the per-cycle cap is absorbed by Moneta.
+- When the budget runs low (under 20% of its cap), realized profit tops it up to half the cap with `refillBudget`, so the agent can pay for itself. The rest of the profit goes to the pool.
+- With no budget left, the agent stops calling models. The owner can release unused budget back to capital and withdraw it at any time.
+
+| Tier | Advisors | Director and Risk | News |
+|---|---|---|---|
+| Standard | Haiku 5.5 | Opus 5.5 | Sonnet 5.5 with web search |
+| Pro | Sonnet 5.5 | Opus 5.5 | Sonnet 5.5 with web search |
+
+Measured on testnet: a standard cycle with four advisors costs about 0.033 to 0.037 USD in models and charges 0.043 to 0.048 USD. Most of it is the Director and Risk on Opus; each Haiku advisor costs about 0.0004 USD.
+
+### Pace: the committee wakes only when something changed
+
+Reads are free, models are not. Every 15 minutes the agent reads the chain and the market. The committee runs only when a trigger fires:
+
+| Pace | Price move | Asset outside its band for | Heartbeat |
+|---|---|---|---|
+| Calm | 3% | 24 h | every 2 days |
+| Normal | 1.5% | 6 h | daily |
+| Active | 0.75% | 2 h | every 6 hours |
+
+Profit worth moving (0.5% of the portfolio) also wakes it, at the band's pace. Before the deposit, `npm run estimate` replays the chosen pace over the last 7 days of real prices and prices it with measured receipts:
+
+| Team (network) | Tier | Pace | Cycles a month | Estimated month |
+|---|---|---|---|---|
+| Steady, Trend, Yield, News (Hedera) | Standard | Normal | ~90 | 7.49 USD |
+| All six (Sepolia) | Standard | Calm | ~52 | 5.67 USD |
+| All six (Hedera) | Pro | Active | ~257 | 21.07 USD |
+
+### On-chain
 
 | | |
 |---|---|
-| Agent account | [`0.0.11731354`](https://hashscan.io/testnet/account/0.0.11731354) (EVM `0x99becd643fcbc475f84dd43db6f1b856fb3fed17`), the only address the vault takes orders from |
+| Agent account | [`0.0.11731354`](https://hashscan.io/testnet/account/0.0.11731354) (EVM `0x99becd643fcbc475f84dd43db6f1b856fb3fed17`), the only address the vault takes orders from. Same key on Sepolia |
 | Decision log (HCS) | [`0.0.11731355`](https://hashscan.io/testnet/topic/0.0.11731355) |
-| Sample cycle | Steady proposed buying 100 USD of HBAR (18.1% in HBAR, band floor 25%). Trend said hold (down 12% in a week, pool 1.6% above market). The Director bought 100 USD as a small step, Risk approved. [tx](https://hashscan.io/testnet/transaction/0x259aa676383682a4fb84a4e5cbc786793f8bc8c7a5c02cfab3c27ff669db12e6), log message #3 |
+| Sample cycle (Hedera) | HBAR at 18% (band floor 25%), down 7% in a day. Steady proposed 115 USD, Trend and News said hold. The Director bought 100 USD as a small step, Risk approved. [swap](https://hashscan.io/testnet/transaction/0xe66f0c8bae153b69c94fe222decf3837f1e68044e6e6860af75a00ca4f9dd20d), [payment of 0.043 USD](https://hashscan.io/testnet/transaction/0x2c82c3e46ccbe95f9da63ea36abf1b39f796239822b53bb1f896815fb673a275), log message #8 |
 | Hook guardrail in action | An earlier 150 USD buy moved the price 0.67% against the profile's 0.60% max, and MonetaHook reverted it with `PriceImpactTooHigh(67, 60)`. The agent now sizes trades to the pool's depth. |
+
+### Run it
 
 ```bash
 cd agent && npm install
 npm run profile -- profiles/moderate.json   # owner: score answers, write limits to the vault
 npm run setup                                # owner, once: agent account, setAgent, HCS topic
-npm run align                                # keeper: move the demo pool to the live HBAR/USD rate
-npm run cycle                                # one investment cycle
-MONETA_NETWORK=sepolia npm run cycle         # same, on Sepolia (mUSD/mETH)
+npm run estimate -- --team all --tier standard --pace normal   # monthly cost before depositing
+npm run agent                                # the loop: keeper, triggers, cycles
+npm run agent -- --once                      # one tick
+npm run cycle                                # force one cycle now
+MONETA_NETWORK=sepolia npm run agent         # same, on Sepolia (mUSD/mETH)
 ```
+
+`MONETA_TEAM` (`all` or a comma list) and `MONETA_TIER` override the hired team for one run. On testnet the loop also runs a keeper that moves the demo pool back to the market price when it drifts more than 1%; on mainnet, arbitrage does that.
 
 ## Develop
 

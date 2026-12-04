@@ -39,6 +39,18 @@ export const vaultAbi = parseAbi([
   "function setAgent(address)",
   "function setLimits(address token, Limits l)",
   "function setMaxImpactBps(uint16)",
+  "function budget() view returns (uint256)",
+  "function budgetCap() view returns (uint256)",
+  "function maxChargePerCycle() view returns (uint256)",
+  "function totalCharged() view returns (uint256)",
+  "function treasury() view returns (address)",
+  "function payCycle(uint256 amount, bytes32 receiptHash)",
+  "function refillBudget(uint256 amount)",
+  "function allocateBudget(uint256 amount)",
+  "function releaseBudget(uint256 amount)",
+  "function setBudgetTerms(uint256 budgetCap, uint256 maxChargePerCycle)",
+  "event CyclePaid(uint256 amount, bytes32 indexed receiptHash, uint256 budget)",
+  "event BudgetRefilled(uint256 amount, uint256 budget)",
   "function approveTrade(uint256) returns (uint256)",
   "function rejectTrade(uint256)",
   "event TradeExecuted(bytes32 indexed poolId, bool zeroForOne, uint256 amountIn, uint256 amountOut)",
@@ -50,6 +62,7 @@ export const hookAbi = parseAbi([
   "function quoteFee(PoolKey key, address trader) view returns (uint24)",
   "function isAgent(address) view returns (bool)",
   "function liquidityCounts(PoolKey key, address trader) view returns (bool)",
+  "function poolConfig(bytes32 poolId) view returns (uint24 baseFee, uint24 identityDiscount, uint24 volumeDiscount, uint24 liquidityDiscount, uint24 minFee, uint16 defaultMaxImpactBps, uint32 minLiquidityAge, uint128 volumeThreshold, uint128 liquidityThreshold)",
   "function stats(bytes32 poolId, address agent) view returns (uint128 volume0, uint128 liquidity, uint64 liquiditySince, uint64 cooldownUntil)",
 ]);
 
@@ -89,6 +102,11 @@ async function poolWord(offset: bigint) {
 
 export async function readSqrtPrice(): Promise<bigint> {
   return (await poolWord(0n)) & ((1n << 160n) - 1n);
+}
+
+/** Global fee growth per unit of liquidity (Pool.State offsets 1 and 2), Q128. */
+export async function readFeeGrowth(): Promise<[bigint, bigint]> {
+  return Promise.all([poolWord(1n), poolWord(2n)]);
 }
 
 /** Active liquidity of the pool (Pool.State.liquidity, offset 3). */

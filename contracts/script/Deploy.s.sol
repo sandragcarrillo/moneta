@@ -13,6 +13,7 @@ import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.so
 import {PoolModifyLiquidityTest} from "@uniswap/v4-core/src/test/PoolModifyLiquidityTest.sol";
 import {HookMiner} from "@uniswap/v4-periphery/src/utils/HookMiner.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 import {MonetaHook} from "../src/MonetaHook.sol";
@@ -145,7 +146,9 @@ contract Deploy is Script {
         );
 
         // The owner's portfolio: 5,000 USD in cash and ~1,000 USD in the asset. Limits get replaced by the profile.
-        MonetaVault vault = new MonetaVault(n.manager, hook, IIdentityRegistry(IDENTITY_REGISTRY), me, agent);
+        MonetaVault vault = new MonetaVault(
+            n.manager, hook, IIdentityRegistry(IDENTITY_REGISTRY), me, agent, IERC20(address(n.musd)), vm.envOr("TREASURY_ADDRESS", me)
+        );
         n.musd.mint(address(vault), 5_000 * 10 ** USD_DECIMALS);
         n.asset.mint(address(vault), _assetFor(n, 1_000));
         vault.setPoolAllowed(key, true);

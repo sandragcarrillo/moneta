@@ -24,6 +24,8 @@ interface IIdentityRegistry {
 /// @notice The owner's money. An AI agent operates it, but only inside limits the owner sets on-chain:
 /// allowed pools, max per trade, daily cap, and a threshold above which a trade waits for the owner.
 /// The vault is the agent's on-chain identity (it owns the ERC-8004 NFT) and calls the PoolManager itself.
+/// It keeps two boxes in the budget token (USD): capital, which the agent invests, and an operating budget,
+/// which pays Moneta per cycle for the advisors the owner hired. The agent can never trade the budget away.
 contract MonetaVault is IUnlockCallback, IERC721Receiver {
     using SafeERC20 for IERC20;
     using CurrencySettler for Currency;
@@ -59,6 +61,8 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     IPoolManager public immutable poolManager;
     MonetaHook public immutable hook;
     IIdentityRegistry public immutable identityRegistry;
+    IERC20 public immutable budgetToken;
+    address public immutable treasury;
 
     address public owner;
     address public agent;
@@ -69,6 +73,14 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     mapping(address token => mapping(uint256 day => uint256)) public spent;
     mapping(PoolId => bool) public allowedPool;
     PendingTrade[] internal _pending;
+
+    /// @notice Part of the budget token balance reserved to pay for cycles. The rest is capital.
+    uint256 public budget;
+    /// @notice The agent may refill the budget from capital (realized profit) up to this amount.
+    uint256 public budgetCap;
+    /// @notice Most the agent may pay Moneta for a single cycle.
+    uint256 public maxChargePerCycle;
+    uint256 public totalCharged;
 
     event AgentSet(address indexed agent);
     event OwnerSet(address indexed owner);
@@ -81,6 +93,11 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     event TradeRejected(uint256 indexed pendingId);
     event LiquidityChanged(PoolId indexed poolId, int256 liquidityDelta, int128 amount0, int128 amount1);
     event Withdrawn(address indexed token, address indexed to, uint256 amount);
+    event BudgetTermsSet(uint256 budgetCap, uint256 maxChargePerCycle);
+    event BudgetAllocated(uint256 amount, uint256 budget);
+    event BudgetReleased(uint256 amount, uint256 budget);
+    event BudgetRefilled(uint256 amount, uint256 budget);
+    event CyclePaid(uint256 amount, bytes32 indexed receiptHash, uint256 budget);
 
     error NotOwner();
     error NotAgent();
@@ -92,6 +109,10 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     error SlippageExceeded(uint256 amountOut, uint256 minAmountOut);
     error NotPending(uint256 pendingId);
     error AlreadyRegistered();
+    error BudgetTouched(uint256 balance, uint256 budget);
+    error ExceedsBudget(uint256 amount, uint256 budget);
+    error ExceedsBudgetCap(uint256 wouldBe, uint256 budgetCap);
+    error ExceedsMaxCharge(uint256 amount, uint256 maxChargePerCycle);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -108,8 +129,12 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         MonetaHook _hook,
         IIdentityRegistry _identityRegistry,
         address _owner,
-        address _agent
+        address _agent,
+        IERC20 _budgetToken,
+        address _treasury
     ) {
+        budgetToken = _budgetToken;
+        treasury = _treasury;
         poolManager = _poolManager;
         hook = _hook;
         identityRegistry = _identityRegistry;
@@ -177,9 +202,37 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         emit TradeRejected(pendingId);
     }
 
+    /// @notice Withdraw anything. Withdrawing budget tokens below the reserved budget shrinks the budget.
     function withdraw(address token, address to, uint256 amount) external onlyOwner {
         IERC20(token).safeTransfer(to, amount);
         emit Withdrawn(token, to, amount);
+        if (token == address(budgetToken)) {
+            uint256 bal = budgetToken.balanceOf(address(this));
+            if (bal < budget) {
+                emit BudgetReleased(budget - bal, bal);
+                budget = bal;
+            }
+        }
+    }
+
+    function setBudgetTerms(uint256 _budgetCap, uint256 _maxChargePerCycle) external onlyOwner {
+        budgetCap = _budgetCap;
+        maxChargePerCycle = _maxChargePerCycle;
+        emit BudgetTermsSet(_budgetCap, _maxChargePerCycle);
+    }
+
+    /// @notice Move capital into the operating budget.
+    function allocateBudget(uint256 amount) external onlyOwner {
+        budget += amount;
+        _checkBudgetBacked();
+        emit BudgetAllocated(amount, budget);
+    }
+
+    /// @notice Move unused budget back to capital (then `withdraw` to take it out).
+    function releaseBudget(uint256 amount) external onlyOwner {
+        if (amount > budget) revert ExceedsBudget(amount, budget);
+        budget -= amount;
+        emit BudgetReleased(amount, budget);
     }
 
     // ------------------------------------------------------------------ agent
@@ -212,6 +265,25 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         pendingId = type(uint256).max;
     }
 
+    /// @notice Pay Moneta for one cycle out of the operating budget. `receiptHash` commits to the usage receipt.
+    function payCycle(uint256 amount, bytes32 receiptHash) external onlyAgent {
+        if (amount > maxChargePerCycle) revert ExceedsMaxCharge(amount, maxChargePerCycle);
+        if (amount > budget) revert ExceedsBudget(amount, budget);
+        budget -= amount;
+        totalCharged += amount;
+        budgetToken.safeTransfer(treasury, amount);
+        emit CyclePaid(amount, receiptHash, budget);
+    }
+
+    /// @notice Top up the budget from capital, typically with realized profit, never above the owner's cap.
+    function refillBudget(uint256 amount) external onlyAgent {
+        uint256 wouldBe = budget + amount;
+        if (wouldBe > budgetCap) revert ExceedsBudgetCap(wouldBe, budgetCap);
+        budget = wouldBe;
+        _checkBudgetBacked();
+        emit BudgetRefilled(amount, budget);
+    }
+
     function modifyLiquidity(PoolKey calldata key, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)
         external
         onlyAgent
@@ -222,6 +294,7 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
             abi.encode(Action.ModifyLiquidity, abi.encode(key, ModifyLiquidityParams(tickLower, tickUpper, liquidityDelta, salt)))
         );
         (amount0, amount1) = abi.decode(res, (int128, int128));
+        _checkBudgetBacked();
         emit LiquidityChanged(key.toId(), liquidityDelta, amount0, amount1);
     }
 
@@ -284,7 +357,14 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     {
         bytes memory res = poolManager.unlock(abi.encode(Action.Swap, abi.encode(key, zeroForOne, amountIn, minAmountOut)));
         amountOut = abi.decode(res, (uint256));
+        _checkBudgetBacked();
         emit TradeExecuted(key.toId(), zeroForOne, amountIn, amountOut);
+    }
+
+    /// @dev Capital and budget share one token balance; no trade or deposit may eat into the budget.
+    function _checkBudgetBacked() internal view {
+        uint256 bal = budgetToken.balanceOf(address(this));
+        if (bal < budget) revert BudgetTouched(bal, budget);
     }
 
     function _settleOrTake(Currency currency, int128 amount) internal {

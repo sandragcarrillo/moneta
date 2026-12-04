@@ -4,6 +4,10 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { STATE_DIR, ASSET, NETWORK, deployment as d } from "./config.js";
 import type { Policy } from "./profile.js";
+import { readTeam } from "./team.js";
+import { writeLastCycle } from "./triggers.js";
+import { receipt } from "./pricing.js";
+import { refillFromProfit, payForCycle, MIN_BUDGET_USD } from "./billing.js";
 import { takeSnapshot, readLedger, writeLedger } from "./snapshot.js";
 import { runCommittee } from "./committee.js";
 import { guard } from "./guard.js";
@@ -14,12 +18,30 @@ const profileFile = path.join(STATE_DIR, "profile.json");
 if (!existsSync(profileFile)) throw new Error("Apply a profile first: npm run profile -- profiles/moderate.json");
 const { policy } = JSON.parse(readFileSync(profileFile, "utf8")) as { policy: Policy };
 
-const snap = await takeSnapshot(policy);
+let snap = await takeSnapshot(policy);
+// Profit pays the team first: refill the operating budget up to the owner's cap before anything else.
+const refill = await refillFromProfit(snap);
+if (refill) {
+  console.log(`Budget refilled with ${refill.usd} USD of profit: ${refill.tx}`);
+  snap = await takeSnapshot(policy);
+}
 const p = snap.portfolio;
 console.log(`Profile ${policy.profile} · portfolio ${p.totalUsd.toFixed(2)} USD (USD ${(p.shares.usd * 100).toFixed(1)}%, ${ASSET.symbol} ${(p.shares.asset * 100).toFixed(1)}%, LP ${(p.shares.lp * 100).toFixed(1)}%)`);
 console.log(`${ASSET.symbol} ${snap.price.marketUsdPerAsset.toFixed(5)} USD · profit ${snap.pnl.profitUsd.toFixed(2)} USD · agent fee ${snap.fees.agentBps} bps vs ${snap.fees.anonymousBps} anonymous\n`);
 
-const c = await runCommittee(policy, snap);
+// The owner's team: state/<network>/team.json, else the profile's suggestion. MONETA_TEAM / MONETA_TIER override.
+const hired = readTeam(policy.profile);
+const team = hired.advisors;
+process.env.MONETA_TIER = hired.tier;
+console.log(`Team (${hired.tier}): ${team.join(", ")} · operating budget ${snap.budget.usd.toFixed(2)} USD (cap ${snap.budget.capUsd}, max ${snap.budget.maxChargePerCycleUsd} per cycle)\n`);
+if (snap.budget.usd < MIN_BUDGET_USD) {
+  console.log(`Operating budget below ${MIN_BUDGET_USD} USD: skipping the committee. The owner can allocate more, or profit will refill it.`);
+  process.exit(0);
+}
+
+const c = await runCommittee(policy, snap, team);
+const bill = receipt(c.usage);
+const payment = await payForCycle(snap, bill);
 for (const o of c.opinions) {
   console.log(o.opinion ? `[${o.role}] ${o.opinion.action} ${o.opinion.amountUsd} USD (confidence ${o.opinion.confidence}): ${o.opinion.reasoning}` : `[${o.role}] no opinion (model refusal)`);
 }
@@ -48,6 +70,12 @@ if (!dec || dec.action === "hold") {
 }
 console.log(`\nOutcome: ${outcome.status} · ${outcome.detail}${outcome.tx ? `\n  ${outcome.tx}` : ""}`);
 
+console.log("\nCycle receipt:");
+for (const l of bill.lines) console.log(`  ${l.seat.padEnd(13)} ${l.model.padEnd(18)} in ${String(l.inputTokens).padStart(6)}  out ${String(l.outputTokens).padStart(5)}${l.searches ? `  searches ${l.searches}` : ""}  ${l.costUsd.toFixed(4)} USD`);
+console.log(`  model cost ${bill.modelCostUsd.toFixed(4)} USD · charge ${bill.chargeUsd.toFixed(4)} USD`);
+console.log(payment.tx ? `  paid ${payment.paidUsd} USD from the operating budget to Moneta's treasury: ${payment.tx}` : `  not paid: ${payment.error ?? "empty budget"}`);
+if (payment.absorbedUsd > 0.0001) console.log(`  absorbed by Moneta (above the owner's per-cycle cap or the budget): ${payment.absorbedUsd.toFixed(4)} USD`);
+
 const short = (s: string) => (s.length > 220 ? s.slice(0, 217) + "..." : s);
 const entry = {
   v: 1,
@@ -63,7 +91,13 @@ const entry = {
   decision: dec ? { action: dec.action, usd: dec.amountUsd, why: short(dec.reasoning) } : null,
   risk: c.review ? { approve: c.review.approve, why: short(c.review.reasoning) } : null,
   outcome: { status: outcome.status, tx: outcome.tx?.split("/").pop(), detail: short(outcome.detail) },
+  usage: bill.lines.map((l) => ({ seat: l.seat, model: l.model, in: l.inputTokens, out: l.outputTokens, searches: l.searches })),
+  costUsd: Math.round(bill.modelCostUsd * 1e4) / 1e4,
+  chargeUsd: Math.round(bill.chargeUsd * 1e4) / 1e4,
+  paid: { usd: payment.paidUsd, tx: payment.tx?.split("/").pop(), receiptHash: payment.receiptHash },
+  refill: refill ? { usd: refill.usd, tx: refill.tx.split("/").pop() } : null,
 };
+writeLastCycle({ at: Date.now(), marketUsdPerAsset: snap.price.marketUsdPerAsset, action: dec?.action ?? null });
 const hcs = await logToHcs(entry).catch((e) => (console.log(`HCS failed: ${String(e).slice(0, 200)}`), null));
 if (hcs) console.log(`Decision log: message #${hcs.sequence} on ${hcs.url}`);
 closeHcs();
@@ -71,5 +105,5 @@ closeHcs();
 mkdirSync(path.join(STATE_DIR, "cycles"), { recursive: true });
 writeFileSync(
   path.join(STATE_DIR, "cycles", `${snap.at.replace(/[:.]/g, "-")}.json`),
-  JSON.stringify({ snapshot: { ...snap, raw: undefined }, committee: c, outcome, hcs }, null, 2),
+  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, committee: c, bill, payment, refill, outcome, hcs }, null, 2),
 );

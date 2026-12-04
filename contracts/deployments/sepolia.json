@@ -1,6 +1,6 @@
 {
   "agent": "0x99BeCD643fcbC475F84dD43dB6F1b856FB3fed17",
-  "agentId": 11625,
+  "agentId": 11627,
   "asset": "0xF68ED0e23de3271E9e175a39a1E2749803132f75",
   "assetDecimals": 18,
   "assetSymbol": "ETH",
@@ -12,5 +12,9 @@
   "poolManager": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543",
   "token0": "0x6feC881782EF0A266c8bF8e89FabA4AB465886fc",
   "token1": "0xF68ED0e23de3271E9e175a39a1E2749803132f75",
-  "vault": "0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8"
+  "vault": "0x9c79CD7325D1a3b268Bc391bad9A4a3C06023C54",
+  "treasury": "0xAaab63D36a92410A934F44D2B3f3d5e27eF339bc",
+  "previousVaults": [
+    "0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8"
+  ]
 }

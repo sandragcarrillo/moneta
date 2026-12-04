@@ -8,6 +8,8 @@
     "setup": "tsx src/setup-agent.ts",
     "align": "tsx src/align-price.ts",
     "cycle": "tsx src/cycle.ts",
+    "agent": "tsx src/agent.ts",
+    "estimate": "tsx src/estimate.ts",
     "typecheck": "tsc -p ."
   },
   "keywords": [],

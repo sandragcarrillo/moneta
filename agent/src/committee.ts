@@ -1,15 +1,18 @@
-// The finance team: advisors give opinions in parallel, the Directora decides, Riesgo can veto.
-// All three run on Claude with structured output; code (guard.ts) has the last word.
+// The finance team: advisors give opinions in parallel, the Director decides, Risk can veto.
+// All run on Claude with structured output; code (guard.ts) has the last word. Every call is metered for billing.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { env, ASSET } from "./config.js";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import { env, ASSET, STATE_DIR } from "./config.js";
 import type { AdvisorRole, Policy } from "./profile.js";
 import type { Snapshot } from "./snapshot.js";
 import { forModel } from "./snapshot.js";
+import { yieldDesk, flowsDesk } from "./desks.js";
+import { seatModel, type Seat, type Tier, type Usage } from "./pricing.js";
 
 const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY") });
-const MODEL = "claude-opus-5-5";
 
 export const ACTIONS = ["buy", "sell", "add_liquidity", "hold"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -23,7 +26,7 @@ const Opinion = z.object({
 export type Opinion = z.infer<typeof Opinion>;
 
 const Decision = Opinion.extend({
-  followed: z.array(z.string()).describe("Advisor roles (steady, trend, opportunities) whose opinion the decision follows, fully or partly"),
+  followed: z.array(z.string()).describe("Advisor roles (steady, trend, opportunities, yield, news, flows) whose opinion the decision follows, fully or partly"),
 });
 export type Decision = z.infer<typeof Decision>;
 
@@ -44,55 +47,125 @@ Amounts are in USD. Write reasoning in English, plain words, no hype, no exclama
 const ROLES: Record<AdvisorRole, string> = {
   steady:
     "You are Steady, the capital-preservation advisor. You care about staying inside the bands, keeping a USD buffer, and avoiding trades whose fee and price impact eat the expected gain. You rebalance only when a share is outside its band.",
-  trend:
-    `You are Trend, the trend advisor. You read the ${SYM}/USD history (1h to 7 days) and lean with clear trends, against noise. A move under 2% over a day is noise.`,
+  trend: `You are Trend, the trend advisor. You read the ${SYM}/USD history (1h to 7 days) and lean with clear trends, against noise. A move under 2% over a day is noise.`,
   opportunities:
     "You are Opportunities, the opportunities advisor. You look for asymmetric chances: the pool price drifting from the market price, a sharp drop inside a longer uptrend, profit ready to sweep into the pool. You size small.",
+  yield:
+    "You are Yield, the liquidity advisor. You decide whether realized profit should go into the pool now or wait, using what the pool pays in fees, how much more committed liquidity unlocks the hook's fee discount, and how long liquidity must age to count. You favor add_liquidity when there is profit to sweep or liquidity sits below its band, and hold otherwise. You never recommend buying or selling for yield's sake.",
+  news: `You are News, the news advisor. Search the web for news from the last 72 hours that could move ${SYM}: network upgrades or outages, listings or delistings, regulation, large unlocks, macro shocks that hit crypto. Weigh source quality; ignore price predictions and promotional posts. If nothing material happened, say so and recommend hold. Name your sources briefly in the reasoning.`,
+  flows: `You are Flows, the network-activity advisor. You read activity on ${SYM}'s main network (transactions per block or gas usage and fees, staking) now versus a day and a week ago. Rising real usage is mildly supportive, collapsing usage is a warning. These signals are slow; on their own they rarely justify a trade.`,
 };
 
-async function ask<T extends z.ZodType>(system: string, user: string, schema: T, maxTokens = 4000): Promise<z.infer<T> | null> {
-  const res = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: maxTokens,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+// News changes slowly and searching is the most expensive seat: reuse its opinion for NEWS_TTL_HOURS.
+const NEWS_TTL_HOURS = 12;
+const newsFile = () => path.join(STATE_DIR, "news.json");
+function readNewsCache(): Opinion | null {
+  if (!existsSync(newsFile())) return null;
+  const c = JSON.parse(readFileSync(newsFile(), "utf8")) as { at: number; opinion: Opinion };
+  return Date.now() - c.at < NEWS_TTL_HOURS * 3_600_000 ? { ...c.opinion, reasoning: `[from ${new Date(c.at).toISOString()}] ${c.opinion.reasoning}` } : null;
+}
+function writeNewsCache(opinion: Opinion) {
+  mkdirSync(STATE_DIR, { recursive: true });
+  writeFileSync(newsFile(), JSON.stringify({ at: Date.now(), opinion }));
+}
+
+type Ask<T> = { data: T | null; usage: Usage };
+
+async function ask<T extends z.ZodType>(seat: Seat, system: string, user: string, schema: T, opts: { webSearch?: boolean } = {}): Promise<Ask<z.infer<T>>> {
+  // MONETA_ADVISOR_MODEL swaps the model of the desk advisors (not News, Director or Risk), for comparisons.
+  const override = process.env.MONETA_ADVISOR_MODEL;
+  const tier = (process.env.MONETA_TIER as Tier) ?? "standard";
+  const model = override && !["news", "director", "risk"].includes(seat) ? override : seatModel(seat, tier);
+  const params: Record<string, unknown> = {
+    model,
+    max_tokens: opts.webSearch ? 12000 : 6000,
     thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
+    output_config: { effort: model === "claude-opus-5-5" ? "medium" : "low", format: betaZodOutputFormat(schema) },
     system,
     messages: [{ role: "user", content: user }],
-  } as any);
-  if (res.stop_reason === "refusal" || !res.parsed_output) return null;
-  return res.parsed_output as z.infer<T>;
+  };
+  if (model !== "claude-haiku-5-5") Object.assign(params, { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+  if (opts.webSearch) params.tools = [{ type: "web_search_20260209", name: "web_search", max_uses: 3 }];
+
+  const usage: Usage = { seat, model, inputTokens: 0, outputTokens: 0, searches: 0 };
+  let res: any;
+  for (let turn = 0; turn < 4; turn++) {
+    res = await client.beta.messages.parse(params as any);
+    usage.model = res.model ?? model;
+    usage.inputTokens += res.usage?.input_tokens ?? 0;
+    usage.outputTokens += res.usage?.output_tokens ?? 0;
+    usage.searches += res.usage?.server_tool_use?.web_search_requests ?? 0;
+    if (res.stop_reason !== "pause_turn") break;
+    // A long server-tool turn paused: send it back so the server continues it.
+    params.messages = [...(params.messages as unknown[]), { role: "assistant", content: res.content }];
+  }
+  if (res.stop_reason === "refusal" || !res.parsed_output) return { data: null, usage };
+  return { data: res.parsed_output as z.infer<T>, usage };
 }
 
 export interface CommitteeResult {
   opinions: { role: AdvisorRole; opinion: Opinion | null }[];
   decision: Decision | null;
   review: Review | null;
+  usage: Usage[];
 }
 
-export async function runCommittee(policy: Policy, snap: Snapshot): Promise<CommitteeResult> {
+function context(policy: Policy, snap: Snapshot) {
   const state = JSON.stringify(forModel(snap), null, 2);
   const limits = `Hard limits: max ${policy.maxTradeUsd} USD per trade, ${policy.dailyCapUsd} USD per day, trades over ${policy.approvalAboveUsd} USD wait for the owner's approval. The pool is thin: a trade above pool.maxTradeForImpactUsd (${snap.pool.maxTradeForImpactUsd.toFixed(0)} USD now) moves the price more than ${policy.maxImpactBps / 100}% and the Moneta hook reverts it.`;
+  return { state, limits };
+}
 
-  const opinions = await Promise.all(
-    policy.advisors.map(async (role) => ({
-      role,
-      opinion: await ask(`${SHARED}\n\n${ROLES[role]}`, `Current state:\n${state}\n\n${limits}\n\nGive your opinion for this cycle.`, Opinion),
-    })),
+/** The advisors alone, in parallel. Exported so models can be compared on the same snapshot. */
+export async function runAdvisors(policy: Policy, snap: Snapshot, team: AdvisorRole[]) {
+  const { state, limits } = context(policy, snap);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const desk: Partial<Record<AdvisorRole, unknown>> = {};
+  if (team.includes("yield")) desk.yield = await yieldDesk(snap);
+  if (team.includes("flows")) desk.flows = await flowsDesk();
+
+  const asks = await Promise.all(
+    team.map(async (role) => {
+      const extra = desk[role] ? `\n\nYour desk data:\n${JSON.stringify(desk[role], null, 2)}` : "";
+      if (role === "news") {
+        const cached = readNewsCache();
+        if (cached) return { role, opinion: cached, usage: { seat: role, model: "cached", inputTokens: 0, outputTokens: 0, searches: 0 } as Usage };
+      }
+      const r = await ask(
+        role,
+        `${SHARED}\n\n${ROLES[role]}`,
+        `Today is ${today}.\n\nCurrent state:\n${state}${extra}\n\n${limits}\n\nGive your opinion for this cycle.`,
+        Opinion,
+        { webSearch: role === "news" },
+      );
+      if (role === "news" && r.data) writeNewsCache(r.data);
+      return { role, opinion: r.data, usage: r.usage };
+    }),
   );
+  return { opinions: asks.map(({ role, opinion }) => ({ role, opinion })), usage: asks.map((a) => a.usage) };
+}
 
-  const decision = await ask(
-    `${SHARED}\n\nYou are the Director. You hired the advisors below for this owner. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.`,
+export async function runCommittee(policy: Policy, snap: Snapshot, team: AdvisorRole[] = policy.advisors): Promise<CommitteeResult> {
+  const { state, limits } = context(policy, snap);
+  const { opinions, usage } = await runAdvisors(policy, snap, team);
+
+  const dec = await ask(
+    "director",
+    `${SHARED}\n\nYou are the Director. The owner hired the advisors below. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.`,
     `Current state:\n${state}\n\n${limits}\n\nAdvisors:\n${JSON.stringify(opinions, null, 2)}\n\nDecide this cycle's move.`,
     Decision,
   );
-  if (!decision || decision.action === "hold") return { opinions, decision, review: null };
+  usage.push(dec.usage);
+  const decision = dec.data;
+  if (!decision || decision.action === "hold") return { opinions, decision, review: null, usage };
 
-  const review = await ask(
+  const rev = await ask(
+    "risk",
     `${SHARED}\n\nYou are Risk. You do not propose moves; you only approve or veto the Director's decision. Veto when the move breaks a band, fights the owner's profile, costs more in fees and impact than it can reasonably earn, or rests on weak reasoning. Approve otherwise.`,
     `Current state:\n${state}\n\n${limits}\n\nDecision to review:\n${JSON.stringify(decision, null, 2)}`,
     Review,
   );
-  return { opinions, decision, review };
+  usage.push(rev.usage);
+  return { opinions, decision, review: rev.data, usage };
 }

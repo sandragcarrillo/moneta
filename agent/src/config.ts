@@ -55,7 +55,7 @@ export function saveEnv(key: string, value: string) {
   const idx = lines.findIndex((l) => l.startsWith(`${key}=`));
   if (idx >= 0) lines[idx] = `${key}=${value}`;
   else lines.push(`${key}=${value}`);
-  writeFileSync(ENV_FILE, lines.join("\n"), { mode: 0o600 });
+  writeFileSync(ENV_FILE, lines.filter((l, i) => l !== "" || i < lines.length - 1).join("\n") + "\n", { mode: 0o600 });
   process.env[key] = value;
 }
 

@@ -44,10 +44,19 @@ export async function takeSnapshot(policy: Policy) {
     publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "spentToday", args: [ASSET.address] }),
     publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "pendingCount" }),
   ]);
+  const [budgetRaw, budgetCapRaw, maxChargeRaw, chargedRaw] = await Promise.all(
+    (["budget", "budgetCap", "maxChargePerCycle", "totalCharged"] as const).map((fn) =>
+      publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: fn }) as Promise<bigint>,
+    ),
+  );
+  const toUsd = (raw: bigint) => Number(raw) / 10 ** DECIMALS.mUSD;
+  // The operating budget sits in the same USD balance but is not capital: it pays for cycles.
+  const capitalUsd = bal.usd - toUsd(budgetRaw);
   const [, lpLiquidity] = stats;
   const lpUsd = usdOfLiquidity(lpLiquidity, sqrt);
-  const assetUsd = bal.asset * poolPrice;
-  const totalUsd = bal.usd + assetUsd + lpUsd;
+  // Value the asset at the market price, not the pool's: a pool off the market would fake profit.
+  const assetUsd = bal.asset * market.usdPerAsset;
+  const totalUsd = capitalUsd + assetUsd + lpUsd;
 
   let ledger = readLedger();
   if (!ledger) {
@@ -71,12 +80,12 @@ export async function takeSnapshot(policy: Policy) {
       source: market.source,
     },
     portfolio: {
-      usd: bal.usd,
+      usd: capitalUsd,
       asset: bal.asset,
       assetUsd,
       lpUsd,
       totalUsd,
-      shares: { usd: bal.usd / totalUsd, asset: assetUsd / totalUsd, lp: lpUsd / totalUsd },
+      shares: { usd: capitalUsd / totalUsd, asset: assetUsd / totalUsd, lp: lpUsd / totalUsd },
     },
     raw: { usd: bal.usdRaw, asset: bal.assetRaw, lpLiquidity, sqrtPriceX96: sqrt },
     pnl: { basisUsd: ledger.basisUsd, profitUsd, sweptUsd: ledger.sweptUsd, sweepableUsd: Math.max(0, profitUsd - ledger.sweptUsd) },
@@ -90,6 +99,7 @@ export async function takeSnapshot(policy: Policy) {
       assetMaxTradeUsd: assetLim(limAsset[0]),
     },
     pendingApprovals: Number(pending),
+    budget: { usd: toUsd(budgetRaw), capUsd: toUsd(budgetCapRaw), maxChargePerCycleUsd: toUsd(maxChargeRaw), totalChargedUsd: toUsd(chargedRaw) },
   };
 }
 

@@ -1,7 +1,8 @@
 // The owner's risk profile is computed by code, never by an LLM. The LLM agents decide inside these bands.
 
 export type ProfileName = "conservative" | "moderate" | "aggressive";
-export type AdvisorRole = "steady" | "trend" | "opportunities";
+export type AdvisorRole = "steady" | "trend" | "opportunities" | "yield" | "news" | "flows";
+export const ALL_ADVISORS: AdvisorRole[] = ["steady", "trend", "opportunities", "yield", "news", "flows"];
 
 export interface Answers {
   /** When will you need this money? */
@@ -27,6 +28,7 @@ export interface Policy {
   dailyCapUsd: number;
   approvalAboveUsd: number;
   maxImpactBps: number;
+  /** Suggested team. The owner can add or remove advisors (usage-billed). */
   advisors: AdvisorRole[];
 }
 
@@ -46,7 +48,7 @@ export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = 
     dailyCapUsd: 300,
     approvalAboveUsd: 50,
     maxImpactBps: 30,
-    advisors: ["steady"],
+    advisors: ["steady", "yield"],
   },
   moderate: {
     assetBand: [0.25, 0.55],
@@ -55,7 +57,7 @@ export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = 
     dailyCapUsd: 800,
     approvalAboveUsd: 150,
     maxImpactBps: 60,
-    advisors: ["steady", "trend"],
+    advisors: ["steady", "trend", "yield", "news"],
   },
   aggressive: {
     assetBand: [0.45, 0.8],
@@ -64,7 +66,7 @@ export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = 
     dailyCapUsd: 2000,
     approvalAboveUsd: 300,
     maxImpactBps: 100,
-    advisors: ["steady", "trend", "opportunities"],
+    advisors: ["steady", "trend", "opportunities", "yield", "news", "flows"],
   },
 };
 
