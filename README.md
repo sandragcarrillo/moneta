@@ -6,7 +6,7 @@ Built for ETHGlobal Agentic Markets (Dec 3 to 10, 2026).
 
 ## Status
 
-M1 (contracts) is done and deployed on Hedera testnet. Next up: the advisor committee (M2), monthly advisor subscriptions plus ENS (M3), MCP and the web app (M4), and a post-quantum key for owner actions (M5).
+M1 (contracts) and M2 (the agent and its advisor committee) are done and running on Hedera testnet. Next up: monthly advisor subscriptions plus ENS (M3), MCP and the web app (M4), and a post-quantum key for owner actions (M5).
 
 ## Uniswap v4 on Hedera
 
@@ -64,6 +64,47 @@ Addresses are in [`contracts/deployments/hedera-testnet.json`](contracts/deploym
 | Allowed: 50 mUSD swap, agent fee 0.20% | [`0x783f3f…0c44`](https://hashscan.io/testnet/transaction/0x783f3f86f159646aa41bc701381ac06b10adfa39f7871792e2defface0710c44) |
 | Queued for the owner: 300 mUSD (above the 200 threshold) | [`0x8d4bfb…d84d`](https://hashscan.io/testnet/transaction/0x8d4bfb1cadfa2b5d70d03700ae1d986bcf86c591239b4fd0a3bd55bdc095d84d) |
 | Rejected on-chain: 600 mUSD (above the 500 max per trade) | [`0xef884e…5872`](https://hashscan.io/testnet/transaction/0xef884ef820899fe02b3b0d4dacef61579a143ec620fde114947d4839ea2f5872) |
+
+## Sepolia deployment
+
+Same contracts on Ethereum Sepolia, against Uniswap's official v4 PoolManager. Addresses in [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
+
+| | Address |
+|---|---|
+| PoolManager (official Uniswap v4) | [`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`](https://sepolia.etherscan.io/address/0xE03A1074c86CFeDd5C142C4F04F1a1536e203543) |
+| MonetaHook | [`0xb76443D100A55D5CeD9100b9bA0a17b82b34A5C0`](https://sepolia.etherscan.io/address/0xb76443D100A55D5CeD9100b9bA0a17b82b34A5C0) |
+| MonetaVault | [`0x601Ca670cD0b7Ea8e96aAD5e508916ca1fa010E6`](https://sepolia.etherscan.io/address/0x601Ca670cD0b7Ea8e96aAD5e508916ca1fa010E6) |
+| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://sepolia.etherscan.io/address/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #11624 |
+
+Deploy with `--skip-simulation`: contract creation on Sepolia costs several times what Foundry's local simulation estimates, so local estimates run out of gas.
+
+## The agent
+
+`agent/` is the runtime (TypeScript, viem, Hedera SDK, Claude). One cycle:
+
+1. **Profile, by code.** The owner answers five questions. [`profile.ts`](agent/src/profile.ts) scores them into conservative, moderate or aggressive, each with allocation bands (share in HBAR, share in the pool), trade limits and a max price impact. [`apply-profile.ts`](agent/src/apply-profile.ts) writes the limits to the vault. No model touches this step.
+2. **Snapshot.** Balances, pool price read from PoolManager storage, live HBAR/USD and its 7-day history from Hedera's mirror node, the hook's fee quote, how much the pool can absorb under the impact limit, profit against the starting value.
+3. **Committee, on Claude.** The advisors the profile hires (Steady, Trend, Opportunities) each give an opinion in parallel. The Director weighs them and decides one move: buy HBAR, sell HBAR, move profit into the pool, or hold. Risk approves or vetoes. All structured output.
+4. **Guard, by code.** [`guard.ts`](agent/src/guard.ts) clamps the order to the bands, the daily cap and the pool's impact limit, and blocks trading while the pool price is more than 3% away from the market.
+5. **Execute.** The agent's own key calls the vault. The vault enforces its on-chain limits and the hook enforces the impact guardrail.
+6. **Log.** Every cycle (opinions, decision, veto, outcome, tx) goes to an HCS topic only the agent's key can write to.
+
+Profit has one destination: the pool. Gains are measured against the starting value and moved in as full-range liquidity, which earns fees and, after it ages, lowers the agent's swap fee.
+
+| | |
+|---|---|
+| Agent account | [`0.0.11731354`](https://hashscan.io/testnet/account/0.0.11731354) (EVM `0x99becd643fcbc475f84dd43db6f1b856fb3fed17`), the only address the vault takes orders from |
+| Decision log (HCS) | [`0.0.11731355`](https://hashscan.io/testnet/topic/0.0.11731355) |
+| Sample cycle | Steady proposed buying 100 USD of HBAR (18.1% in HBAR, band floor 25%). Trend said hold (down 12% in a week, pool 1.6% above market). The Director bought 100 USD as a small step, Risk approved. [tx](https://hashscan.io/testnet/transaction/0x259aa676383682a4fb84a4e5cbc786793f8bc8c7a5c02cfab3c27ff669db12e6), log message #3 |
+| Hook guardrail in action | An earlier 150 USD buy moved the price 0.67% against the profile's 0.60% max, and MonetaHook reverted it with `PriceImpactTooHigh(67, 60)`. The agent now sizes trades to the pool's depth. |
+
+```bash
+cd agent && npm install
+npm run profile -- profiles/moderate.json   # owner: score answers, write limits to the vault
+npm run setup                                # owner, once: agent account, setAgent, HCS topic
+npm run align                                # keeper: move the demo pool to the live HBAR/USD rate
+npm run cycle                                # one investment cycle
+```
 
 ## Develop
 
