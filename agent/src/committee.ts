@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { env } from "./config.js";
+import { env, ASSET } from "./config.js";
 import type { AdvisorRole, Policy } from "./profile.js";
 import type { Snapshot } from "./snapshot.js";
 import { forModel } from "./snapshot.js";
@@ -11,7 +11,7 @@ import { forModel } from "./snapshot.js";
 const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY") });
 const MODEL = "claude-opus-5-5";
 
-export const ACTIONS = ["buy_hbar", "sell_hbar", "add_liquidity", "hold"] as const;
+export const ACTIONS = ["buy", "sell", "add_liquidity", "hold"] as const;
 export type Action = (typeof ACTIONS)[number];
 
 const Opinion = z.object({
@@ -33,10 +33,11 @@ const Review = z.object({
 });
 export type Review = z.infer<typeof Review>;
 
-const SHARED = `You work inside Moneta, an investment agent that manages one owner's portfolio on Hedera.
-The portfolio holds three things: USD (stable), HBAR, and committed liquidity in the Moneta USD/HBAR Uniswap v4 pool.
+const SYM = ASSET.symbol;
+const SHARED = `You work inside Moneta, an investment agent that manages one owner's portfolio on ${ASSET.chainName}.
+The portfolio holds three things: USD (stable), ${SYM}, and committed liquidity in the Moneta USD/${SYM} Uniswap v4 pool. In the state, "asset" means ${SYM}.
 The owner's risk profile and allocation bands were set by code from a questionnaire; you decide inside them, never outside.
-Possible moves: buy_hbar (spend USD on HBAR), sell_hbar (sell HBAR for USD), add_liquidity (move realized profit into the pool as full-range liquidity, which earns fees and lowers the agent's swap fee), hold (do nothing).
+Possible moves: buy (spend USD on ${SYM}), sell (sell ${SYM} for USD), add_liquidity (move realized profit into the pool as full-range liquidity, which earns fees and lowers the agent's swap fee), hold (do nothing).
 Rules that always hold: profit goes to the pool, not to new bets; doing nothing is a valid and often correct answer; never chase a move to look busy.
 Amounts are in USD. Write reasoning in English, plain words, no hype, no exclamation marks.`;
 
@@ -44,7 +45,7 @@ const ROLES: Record<AdvisorRole, string> = {
   steady:
     "You are Steady, the capital-preservation advisor. You care about staying inside the bands, keeping a USD buffer, and avoiding trades whose fee and price impact eat the expected gain. You rebalance only when a share is outside its band.",
   trend:
-    "You are Trend, the trend advisor. You read the HBAR/USD history (1h to 7 days) and lean with clear trends, against noise. A move under 2% over a day is noise.",
+    `You are Trend, the trend advisor. You read the ${SYM}/USD history (1h to 7 days) and lean with clear trends, against noise. A move under 2% over a day is noise.`,
   opportunities:
     "You are Opportunities, the opportunities advisor. You look for asymmetric chances: the pool price drifting from the market price, a sharp drop inside a longer uptrend, profit ready to sweep into the pool. You size small.",
 };

@@ -1,6 +1,7 @@
 // Deterministic last word. Whatever the LLMs decided, the order that reaches the vault obeys the bands.
 // The vault then enforces its own on-chain limits (per trade, daily cap, approval queue) on top.
 import type { Policy } from "./profile.js";
+import { ASSET } from "./config.js";
 import type { Snapshot } from "./snapshot.js";
 import type { Action } from "./committee.js";
 
@@ -26,7 +27,7 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
     notes.push(`amount cut to what is left of the daily cap (${room.toFixed(2)} USD)`);
   }
 
-  if (action === "buy_hbar" || action === "sell_hbar") {
+  if (action === "buy" || action === "sell") {
     if (Math.abs(s.price.deviationPct) > MAX_PRICE_DEVIATION_PCT)
       return { ok: false, reason: `Pool price is ${s.price.deviationPct.toFixed(1)}% away from the market; no trading until it realigns` };
     if (amount > s.pool.maxTradeForImpactUsd) {
@@ -35,24 +36,24 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
     }
   }
 
-  if (action === "buy_hbar") {
-    const maxHbarUsd = policy.hbarBand[1] * p.totalUsd - p.hbarUsd;
-    if (maxHbarUsd <= 0) return { ok: false, reason: "HBAR is already at the top of the profile band" };
-    if (amount > maxHbarUsd) {
-      amount = maxHbarUsd;
-      notes.push(`amount cut to stay under ${policy.hbarBand[1] * 100}% in HBAR`);
+  if (action === "buy") {
+    const maxAssetUsd = policy.assetBand[1] * p.totalUsd - p.assetUsd;
+    if (maxAssetUsd <= 0) return { ok: false, reason: `${ASSET.symbol} is already at the top of the profile band` };
+    if (amount > maxAssetUsd) {
+      amount = maxAssetUsd;
+      notes.push(`amount cut to stay under ${policy.assetBand[1] * 100}% in ${ASSET.symbol}`);
     }
     amount = Math.min(amount, p.usd * 0.98);
   }
 
-  if (action === "sell_hbar") {
-    const maxSellUsd = p.hbarUsd - policy.hbarBand[0] * p.totalUsd;
-    if (maxSellUsd <= 0) return { ok: false, reason: "HBAR is already at the bottom of the profile band" };
+  if (action === "sell") {
+    const maxSellUsd = p.assetUsd - policy.assetBand[0] * p.totalUsd;
+    if (maxSellUsd <= 0) return { ok: false, reason: `${ASSET.symbol} is already at the bottom of the profile band` };
     if (amount > maxSellUsd) {
       amount = maxSellUsd;
-      notes.push(`amount cut to stay above ${policy.hbarBand[0] * 100}% in HBAR`);
+      notes.push(`amount cut to stay above ${policy.assetBand[0] * 100}% in ${ASSET.symbol}`);
     }
-    amount = Math.min(amount, p.hbarUsd * 0.98);
+    amount = Math.min(amount, p.assetUsd * 0.98);
   }
 
   if (action === "add_liquidity") {
@@ -66,7 +67,7 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
       amount = cap;
       notes.push(`amount cut to available profit plus what the band is missing (${cap.toFixed(2)} USD)`);
     }
-    amount = Math.min(amount, lpRoom, 2 * Math.min(p.usd, p.hbarUsd) * 0.98);
+    amount = Math.min(amount, lpRoom, 2 * Math.min(p.usd, p.assetUsd) * 0.98);
   }
 
   if (amount < MIN_ORDER_USD) return { ok: false, reason: `Final amount ${amount.toFixed(2)} USD is under the ${MIN_ORDER_USD} USD minimum` };

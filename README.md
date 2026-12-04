@@ -67,16 +67,20 @@ Addresses are in [`contracts/deployments/hedera-testnet.json`](contracts/deploym
 
 ## Sepolia deployment
 
-Same contracts on Ethereum Sepolia, against Uniswap's official v4 PoolManager. Addresses in [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
+The same contracts on Ethereum Sepolia, against Uniswap's official v4 PoolManager. Here the volatile asset is ETH: a mUSD/mETH pool opened at Chainlink's ETH/USD price, and the agent reads Chainlink for the live price and its 7-day history. Addresses in [`contracts/deployments/sepolia.json`](contracts/deployments/sepolia.json).
 
 | | Address |
 |---|---|
 | PoolManager (official Uniswap v4) | [`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`](https://sepolia.etherscan.io/address/0xE03A1074c86CFeDd5C142C4F04F1a1536e203543) |
-| MonetaHook | [`0xb76443D100A55D5CeD9100b9bA0a17b82b34A5C0`](https://sepolia.etherscan.io/address/0xb76443D100A55D5CeD9100b9bA0a17b82b34A5C0) |
-| MonetaVault | [`0x601Ca670cD0b7Ea8e96aAD5e508916ca1fa010E6`](https://sepolia.etherscan.io/address/0x601Ca670cD0b7Ea8e96aAD5e508916ca1fa010E6) |
-| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://sepolia.etherscan.io/address/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #11624 |
+| MonetaHook | [`0x01ebBb0f1E7a9F4aD8eE2970026b95FaBB64A5c0`](https://sepolia.etherscan.io/address/0x01ebBb0f1E7a9F4aD8eE2970026b95FaBB64A5c0) |
+| MonetaVault | [`0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8`](https://sepolia.etherscan.io/address/0x9C2aD3e4a1FAbfF582D18257B0D086e2465942F8) |
+| mUSD / mETH | [`0x6feC…86fc`](https://sepolia.etherscan.io/address/0x6feC881782EF0A266c8bF8e89FabA4AB465886fc) / [`0xF68E…2f75`](https://sepolia.etherscan.io/address/0xF68ED0e23de3271E9e175a39a1E2749803132f75) |
+| ERC-8004 IdentityRegistry (official) | [`0x8004A818BFB912233c491871b3d84c89A494BD9e`](https://sepolia.etherscan.io/address/0x8004A818BFB912233c491871b3d84c89A494BD9e). The vault is agent #11625 |
+| Sample cycle | Steady and Trend both proposed a 130 USD ETH buy (16.7% in ETH, band floor 25%), under the pool's 135 USD impact limit. The Director bought, Risk approved. [tx](https://sepolia.etherscan.io/tx/0xaac883e01316599028875f22da34a6e7809044cc058e65e934d50bbc617fd6df) |
 
-Deploy with `--skip-simulation`: contract creation on Sepolia costs several times what Foundry's local simulation estimates, so local estimates run out of gas.
+The agent uses the same key on both networks. Deploy with `--skip-simulation`: contract creation on Sepolia costs several times what Foundry's local simulation estimates.
+
+Why test tokens instead of Sepolia's faucet USDC and WETH: the hook only attaches to a pool when the pool is created, so Moneta needs its own pool, and a pool needs depth (50,000 USD per side here) for trades to stay under the impact limit. Faucets hand out small amounts; test tokens can be minted at any size, and the price is real. The contracts take any ERC-20 pair, so production uses USDC and WETH.
 
 ## The agent
 
@@ -104,6 +108,7 @@ npm run profile -- profiles/moderate.json   # owner: score answers, write limits
 npm run setup                                # owner, once: agent account, setAgent, HCS topic
 npm run align                                # keeper: move the demo pool to the live HBAR/USD rate
 npm run cycle                                # one investment cycle
+MONETA_NETWORK=sepolia npm run cycle         # same, on Sepolia (mUSD/mETH)
 ```
 
 ## Develop

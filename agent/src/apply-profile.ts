@@ -3,23 +3,23 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Hex } from "viem";
-import { deployment as d, DECIMALS, STATE_DIR, env } from "./config.js";
-import { publicClient, walletFor, vaultAbi, readSqrtPrice, usdPerHbar, hashscanTx } from "./chain.js";
+import { deployment as d, DECIMALS, ASSET, STATE_DIR, env } from "./config.js";
+import { publicClient, walletFor, vaultAbi, readSqrtPrice, usdPerAsset, hashscanTx } from "./chain.js";
 import { scoreProfile, type Answers } from "./profile.js";
 
 const file = process.argv[2];
 if (!file) throw new Error("Usage: npm run profile -- <answers.json>");
 const answers = JSON.parse(readFileSync(file, "utf8")) as Answers;
 const policy = scoreProfile(answers);
-const price = usdPerHbar(await readSqrtPrice());
+const price = usdPerAsset(await readSqrtPrice());
 
 const usd = (x: number) => BigInt(Math.floor(x * 10 ** DECIMALS.mUSD));
-const hbar = (x: number) => BigInt(Math.floor((x / price) * 10 ** DECIMALS.mHBAR));
+const asset = (x: number) => BigInt(Math.floor((x / price) * 10 ** DECIMALS.asset));
 
 const owner = walletFor(env("PRIVATE_KEY") as Hex);
 const calls = [
   { functionName: "setLimits", args: [d.mUSD, { maxPerTrade: usd(policy.maxTradeUsd), dailyCap: usd(policy.dailyCapUsd), approvalAbove: usd(policy.approvalAboveUsd) }] },
-  { functionName: "setLimits", args: [d.mHBAR, { maxPerTrade: hbar(policy.maxTradeUsd), dailyCap: hbar(policy.dailyCapUsd), approvalAbove: hbar(policy.approvalAboveUsd) }] },
+  { functionName: "setLimits", args: [ASSET.address, { maxPerTrade: asset(policy.maxTradeUsd), dailyCap: asset(policy.dailyCapUsd), approvalAbove: asset(policy.approvalAboveUsd) }] },
   { functionName: "setMaxImpactBps", args: [policy.maxImpactBps] },
 ] as const;
 

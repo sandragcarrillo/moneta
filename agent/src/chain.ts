@@ -12,7 +12,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { hederaTestnet, sepolia } from "viem/chains";
-import { deployment as d, NETWORK, DECIMALS, POOL, env } from "./config.js";
+import { deployment as d, NETWORK, DECIMALS, POOL, ASSET, env } from "./config.js";
 
 const chain = NETWORK === "sepolia" ? sepolia : hederaTestnet;
 const rpc = NETWORK === "sepolia" ? env("SEPOLIA_RPC") : env("HEDERA_TESTNET_RPC");
@@ -103,13 +103,13 @@ export function maxTradeForImpactUsd(poolLiquidity: bigint, sqrtPriceX96: bigint
   return { sideUsd, maxUsd: k * sideUsd * 0.9 };
 }
 
-/** USD per HBAR implied by the pool price. */
-export function usdPerHbar(sqrtPriceX96: bigint): number {
+/** USD per unit of the network's volatile asset (HBAR or ETH) implied by the pool price. */
+export function usdPerAsset(sqrtPriceX96: bigint): number {
   const ratio = Number(sqrtPriceX96) / Number(Q96);
   const raw = ratio * ratio; // token1 raw per token0 raw
   return usdIsToken0
-    ? 1 / (raw * 10 ** (DECIMALS.mUSD - DECIMALS.mHBAR))
-    : raw * 10 ** (DECIMALS.mHBAR - DECIMALS.mUSD);
+    ? 1 / (raw * 10 ** (DECIMALS.mUSD - DECIMALS.asset))
+    : raw * 10 ** (DECIMALS.asset - DECIMALS.mUSD);
 }
 
 /** Full-range liquidity for `usd` dollars of value split 50/50 at the current price. */
@@ -127,15 +127,15 @@ export function usdOfLiquidity(liquidity: bigint, sqrtPriceX96: bigint): number 
 }
 
 export async function balances(holder: Address) {
-  const [usd, hbar] = await Promise.all([
+  const [usd, asset] = await Promise.all([
     publicClient.readContract({ address: d.mUSD, abi: erc20Abi, functionName: "balanceOf", args: [holder] }),
-    publicClient.readContract({ address: d.mHBAR, abi: erc20Abi, functionName: "balanceOf", args: [holder] }),
+    publicClient.readContract({ address: ASSET.address, abi: erc20Abi, functionName: "balanceOf", args: [holder] }),
   ]);
   return {
     usdRaw: usd,
-    hbarRaw: hbar,
+    assetRaw: asset,
     usd: Number(usd) / 10 ** DECIMALS.mUSD,
-    hbar: Number(hbar) / 10 ** DECIMALS.mHBAR,
+    asset: Number(asset) / 10 ** DECIMALS.asset,
   };
 }
 

@@ -1,6 +1,6 @@
 // Turns a guarded order into a vault call signed by the agent's key.
 import { parseEventLogs, type Hex } from "viem";
-import { DECIMALS, deployment as d, env } from "./config.js";
+import { DECIMALS, ASSET, deployment as d, env } from "./config.js";
 import { publicClient, walletFor, vaultAbi, poolKey, usdIsToken0, liquidityForUsd, MIN_TICK, MAX_TICK, hashscanTx } from "./chain.js";
 import type { Order } from "./guard.js";
 import type { Policy } from "./profile.js";
@@ -19,7 +19,7 @@ export function agentWallet() {
 
 export async function execute(order: Order, policy: Policy, s: Snapshot): Promise<Execution> {
   const agent = agentWallet();
-  const price = s.price.poolUsdPerHbar;
+  const price = s.price.poolUsdPerAsset;
   try {
     if (order.action === "add_liquidity") {
       const liquidity = liquidityForUsd(order.amountUsd, s.raw.sqrtPriceX96);
@@ -36,11 +36,11 @@ export async function execute(order: Order, policy: Policy, s: Snapshot): Promis
       return { status: "executed", tx: hashscanTx(hash), detail: `added ${order.amountUsd} USD to the pool as full-range liquidity` };
     }
 
-    const buying = order.action === "buy_hbar";
+    const buying = order.action === "buy";
     const amountIn = buying
       ? BigInt(Math.floor(order.amountUsd * 10 ** DECIMALS.mUSD))
-      : BigInt(Math.floor((order.amountUsd / price) * 10 ** DECIMALS.mHBAR));
-    const expectedOut = buying ? (order.amountUsd / price) * 10 ** DECIMALS.mHBAR : order.amountUsd * 10 ** DECIMALS.mUSD;
+      : BigInt(Math.floor((order.amountUsd / price) * 10 ** DECIMALS.asset));
+    const expectedOut = buying ? (order.amountUsd / price) * 10 ** DECIMALS.asset : order.amountUsd * 10 ** DECIMALS.mUSD;
     const haircut = 1 - s.fees.agentBps / 1e4 - policy.maxImpactBps / 1e4 - 0.002;
     const minAmountOut = BigInt(Math.floor(expectedOut * haircut));
     const zeroForOne = buying ? usdIsToken0 : !usdIsToken0;
@@ -63,8 +63,8 @@ export async function execute(order: Order, policy: Policy, s: Snapshot): Promis
     }
     const done = logs.find((l) => l.eventName === "TradeExecuted");
     const out = done ? Number((done.args as { amountOut: bigint }).amountOut) : 0;
-    const outHuman = buying ? `${(out / 10 ** DECIMALS.mHBAR).toFixed(2)} HBAR` : `${(out / 10 ** DECIMALS.mUSD).toFixed(2)} USD`;
-    return { status: "executed", tx: hashscanTx(hash), detail: `${buying ? "bought" : "sold"} ${order.amountUsd} USD of HBAR, received ${outHuman}` };
+    const outHuman = buying ? `${(out / 10 ** DECIMALS.asset).toFixed(4)} ${ASSET.symbol}` : `${(out / 10 ** DECIMALS.mUSD).toFixed(2)} USD`;
+    return { status: "executed", tx: hashscanTx(hash), detail: `${buying ? "bought" : "sold"} ${order.amountUsd} USD of ${ASSET.symbol}, received ${outHuman}` };
   } catch (e) {
     const all = String((e as { cause?: unknown }).cause ?? "") + String(e);
     // MonetaHook.PriceImpactTooHigh(uint256,uint256), wrapped by PoolManager's WrappedError

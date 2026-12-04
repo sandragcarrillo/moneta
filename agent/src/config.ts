@@ -20,7 +20,11 @@ export interface Deployment {
   vault: `0x${string}`;
   agentId: number;
   mUSD: `0x${string}`;
-  mHBAR: `0x${string}`;
+  /** Hedera's first deployment names the asset mHBAR; later deployments write asset/assetSymbol/assetDecimals. */
+  mHBAR?: `0x${string}`;
+  asset?: `0x${string}`;
+  assetSymbol?: string;
+  assetDecimals?: number;
   token0: `0x${string}`;
   token1: `0x${string}`;
 }
@@ -29,7 +33,14 @@ export const deployment: Deployment = JSON.parse(
   readFileSync(path.join(ROOT, "contracts/deployments", `${NETWORK}.json`), "utf8"),
 );
 
-export const DECIMALS = { mUSD: 6, mHBAR: 8 } as const;
+/** The pool's volatile asset on this network: HBAR on Hedera, ETH on Sepolia (test tokens with live prices). */
+export const ASSET = {
+  address: (deployment.asset ?? deployment.mHBAR)!,
+  symbol: deployment.assetSymbol ?? "HBAR",
+  decimals: deployment.assetDecimals ?? 8,
+  chainName: NETWORK === "sepolia" ? "Ethereum Sepolia" : "Hedera",
+};
+export const DECIMALS = { mUSD: 6, asset: ASSET.decimals } as const;
 export const POOL = { fee: 0x800000, tickSpacing: 60 } as const; // dynamic fee flag
 
 export function env(name: string): string {
@@ -48,4 +59,4 @@ export function saveEnv(key: string, value: string) {
   process.env[key] = value;
 }
 
-export const STATE_DIR = path.join(AGENT_DIR, "state");
+export const STATE_DIR = path.join(AGENT_DIR, "state", NETWORK);

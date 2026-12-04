@@ -2,7 +2,7 @@
 // Usage: npx tsx src/cycle.ts
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
-import { STATE_DIR, deployment as d } from "./config.js";
+import { STATE_DIR, ASSET, NETWORK, deployment as d } from "./config.js";
 import type { Policy } from "./profile.js";
 import { takeSnapshot, readLedger, writeLedger } from "./snapshot.js";
 import { runCommittee } from "./committee.js";
@@ -16,8 +16,8 @@ const { policy } = JSON.parse(readFileSync(profileFile, "utf8")) as { policy: Po
 
 const snap = await takeSnapshot(policy);
 const p = snap.portfolio;
-console.log(`Profile ${policy.profile} · portfolio ${p.totalUsd.toFixed(2)} USD (USD ${(p.shares.usd * 100).toFixed(1)}%, HBAR ${(p.shares.hbar * 100).toFixed(1)}%, LP ${(p.shares.lp * 100).toFixed(1)}%)`);
-console.log(`HBAR ${snap.price.marketUsdPerHbar.toFixed(5)} USD · profit ${snap.pnl.profitUsd.toFixed(2)} USD · agent fee ${snap.fees.agentBps} bps vs ${snap.fees.anonymousBps} anonymous\n`);
+console.log(`Profile ${policy.profile} · portfolio ${p.totalUsd.toFixed(2)} USD (USD ${(p.shares.usd * 100).toFixed(1)}%, ${ASSET.symbol} ${(p.shares.asset * 100).toFixed(1)}%, LP ${(p.shares.lp * 100).toFixed(1)}%)`);
+console.log(`${ASSET.symbol} ${snap.price.marketUsdPerAsset.toFixed(5)} USD · profit ${snap.pnl.profitUsd.toFixed(2)} USD · agent fee ${snap.fees.agentBps} bps vs ${snap.fees.anonymousBps} anonymous\n`);
 
 const c = await runCommittee(policy, snap);
 for (const o of c.opinions) {
@@ -56,7 +56,9 @@ const entry = {
   at: snap.at,
   profile: policy.profile,
   portfolioUsd: Math.round(p.totalUsd * 100) / 100,
-  hbarUsd: Math.round(snap.price.marketUsdPerHbar * 1e5) / 1e5,
+  network: NETWORK,
+  asset: ASSET.symbol,
+  assetUsd: Math.round(snap.price.marketUsdPerAsset * 1e5) / 1e5,
   advisors: c.opinions.map((o) => ({ role: o.role, action: o.opinion?.action ?? null, usd: o.opinion?.amountUsd ?? 0 })),
   decision: dec ? { action: dec.action, usd: dec.amountUsd, why: short(dec.reasoning) } : null,
   risk: c.review ? { approve: c.review.approve, why: short(c.review.reasoning) } : null,

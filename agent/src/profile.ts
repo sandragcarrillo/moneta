@@ -19,8 +19,8 @@ export interface Answers {
 export interface Policy {
   profile: ProfileName;
   score: number;
-  /** Share of the portfolio (USD value) that may sit in HBAR, min and max. */
-  hbarBand: [number, number];
+  /** Share of the portfolio (USD value) that may sit in the volatile asset (HBAR or ETH), min and max. */
+  assetBand: [number, number];
   /** Share of the portfolio that should sit as committed liquidity in the Moneta pool. */
   lpBand: [number, number];
   maxTradeUsd: number;
@@ -40,7 +40,7 @@ const POINTS: { [K in keyof Answers]: Record<Answers[K], number> } = {
 
 export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = {
   conservative: {
-    hbarBand: [0.1, 0.3],
+    assetBand: [0.1, 0.3],
     lpBand: [0.2, 0.5],
     maxTradeUsd: 100,
     dailyCapUsd: 300,
@@ -49,7 +49,7 @@ export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = 
     advisors: ["steady"],
   },
   moderate: {
-    hbarBand: [0.25, 0.55],
+    assetBand: [0.25, 0.55],
     lpBand: [0.1, 0.4],
     maxTradeUsd: 250,
     dailyCapUsd: 800,
@@ -58,7 +58,7 @@ export const POLICIES: Record<ProfileName, Omit<Policy, "profile" | "score">> = 
     advisors: ["steady", "trend"],
   },
   aggressive: {
-    hbarBand: [0.45, 0.8],
+    assetBand: [0.45, 0.8],
     lpBand: [0, 0.3],
     maxTradeUsd: 500,
     dailyCapUsd: 2000,

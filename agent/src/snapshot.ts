@@ -1,10 +1,10 @@
-// Everything the committee sees in one cycle, read from chain and the mirror node. Plain numbers in USD.
+// Everything the committee sees in one cycle, read from chain and the network's price source. Plain numbers in USD.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { zeroAddress } from "viem";
-import { deployment as d, DECIMALS, STATE_DIR } from "./config.js";
-import { publicClient, vaultAbi, hookAbi, poolKey, poolId, readSqrtPrice, readPoolLiquidity, maxTradeForImpactUsd, usdPerHbar, usdOfLiquidity, balances } from "./chain.js";
-import { hbarUsdFromMirror, hbarHistory } from "./market.js";
+import { deployment as d, DECIMALS, ASSET, STATE_DIR } from "./config.js";
+import { publicClient, vaultAbi, hookAbi, poolKey, poolId, readSqrtPrice, readPoolLiquidity, maxTradeForImpactUsd, usdPerAsset, usdOfLiquidity, balances } from "./chain.js";
+import { priceNow, priceHistory } from "./market.js";
 import type { Policy } from "./profile.js";
 
 export interface Ledger {
@@ -28,26 +28,26 @@ export type Snapshot = Awaited<ReturnType<typeof takeSnapshot>>;
 
 export async function takeSnapshot(policy: Policy) {
   const sqrt = await readSqrtPrice();
-  const poolPrice = usdPerHbar(sqrt);
+  const poolPrice = usdPerAsset(sqrt);
   const poolLiquidity = await readPoolLiquidity();
   const depth = maxTradeForImpactUsd(poolLiquidity, sqrt, policy.maxImpactBps);
-  const [mirror, history, bal, stats, feeAgent, feeAnon, limUsd, limHbar, spentUsdRaw, spentHbarRaw, pending] = await Promise.all([
-    hbarUsdFromMirror(),
-    hbarHistory(),
+  const [market, history, bal, stats, feeAgent, feeAnon, limUsd, limAsset, spentUsdRaw, spentAssetRaw, pending] = await Promise.all([
+    priceNow(),
+    priceHistory(),
     balances(d.vault),
     publicClient.readContract({ address: d.hook, abi: hookAbi, functionName: "stats", args: [poolId, d.vault] }),
     publicClient.readContract({ address: d.hook, abi: hookAbi, functionName: "quoteFee", args: [poolKey, d.vault] }),
     publicClient.readContract({ address: d.hook, abi: hookAbi, functionName: "quoteFee", args: [poolKey, zeroAddress] }),
     publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "limits", args: [d.mUSD] }),
-    publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "limits", args: [d.mHBAR] }),
+    publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "limits", args: [ASSET.address] }),
     publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "spentToday", args: [d.mUSD] }),
-    publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "spentToday", args: [d.mHBAR] }),
+    publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "spentToday", args: [ASSET.address] }),
     publicClient.readContract({ address: d.vault, abi: vaultAbi, functionName: "pendingCount" }),
   ]);
   const [, lpLiquidity] = stats;
   const lpUsd = usdOfLiquidity(lpLiquidity, sqrt);
-  const hbarUsd = bal.hbar * poolPrice;
-  const totalUsd = bal.usd + hbarUsd + lpUsd;
+  const assetUsd = bal.asset * poolPrice;
+  const totalUsd = bal.usd + assetUsd + lpUsd;
 
   let ledger = readLedger();
   if (!ledger) {
@@ -57,28 +57,28 @@ export async function takeSnapshot(policy: Policy) {
   const profitUsd = totalUsd - ledger.basisUsd;
 
   const usdLim = (raw: bigint) => Number(raw) / 10 ** DECIMALS.mUSD;
-  const hbarLim = (raw: bigint) => (Number(raw) / 10 ** DECIMALS.mHBAR) * poolPrice;
+  const assetLim = (raw: bigint) => (Number(raw) / 10 ** DECIMALS.asset) * poolPrice;
 
   return {
     at: new Date().toISOString(),
     profile: policy.profile,
-    bands: { hbar: policy.hbarBand, lp: policy.lpBand },
+    bands: { asset: policy.assetBand, lp: policy.lpBand },
     price: {
-      poolUsdPerHbar: poolPrice,
-      marketUsdPerHbar: mirror.usdPerHbar,
-      deviationPct: ((poolPrice - mirror.usdPerHbar) / mirror.usdPerHbar) * 100,
-      history: history.map((h) => ({ hoursAgo: h.hoursAgo, usdPerHbar: h.usdPerHbar })),
-      source: mirror.source,
+      poolUsdPerAsset: poolPrice,
+      marketUsdPerAsset: market.usdPerAsset,
+      deviationPct: ((poolPrice - market.usdPerAsset) / market.usdPerAsset) * 100,
+      history: history.map((h) => ({ hoursAgo: h.hoursAgo, usdPerAsset: h.usdPerAsset })),
+      source: market.source,
     },
     portfolio: {
       usd: bal.usd,
-      hbar: bal.hbar,
-      hbarUsd,
+      asset: bal.asset,
+      assetUsd,
       lpUsd,
       totalUsd,
-      shares: { usd: bal.usd / totalUsd, hbar: hbarUsd / totalUsd, lp: lpUsd / totalUsd },
+      shares: { usd: bal.usd / totalUsd, asset: assetUsd / totalUsd, lp: lpUsd / totalUsd },
     },
-    raw: { usd: bal.usdRaw, hbar: bal.hbarRaw, lpLiquidity, sqrtPriceX96: sqrt },
+    raw: { usd: bal.usdRaw, asset: bal.assetRaw, lpLiquidity, sqrtPriceX96: sqrt },
     pnl: { basisUsd: ledger.basisUsd, profitUsd, sweptUsd: ledger.sweptUsd, sweepableUsd: Math.max(0, profitUsd - ledger.sweptUsd) },
     pool: { depthUsdPerSide: depth.sideUsd, maxTradeForImpactUsd: depth.maxUsd, maxImpactBps: policy.maxImpactBps },
     fees: { agentBps: feeAgent / 100, anonymousBps: feeAnon / 100 },
@@ -86,8 +86,8 @@ export async function takeSnapshot(policy: Policy) {
       maxTradeUsd: usdLim(limUsd[0]),
       dailyCapUsd: usdLim(limUsd[1]),
       approvalAboveUsd: usdLim(limUsd[2]),
-      spentTodayUsd: usdLim(spentUsdRaw) + hbarLim(spentHbarRaw),
-      hbarMaxTradeUsd: hbarLim(limHbar[0]),
+      spentTodayUsd: usdLim(spentUsdRaw) + assetLim(spentAssetRaw),
+      assetMaxTradeUsd: assetLim(limAsset[0]),
     },
     pendingApprovals: Number(pending),
   };
