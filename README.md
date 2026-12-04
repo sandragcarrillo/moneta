@@ -6,7 +6,7 @@ Built for ETHGlobal Agentic Markets (Dec 3 to 10, 2026).
 
 ## Status
 
-M1 (contracts), M2 (the agent and its committee) and most of M3 (six advisors, usage billing, event-driven pace) run on Hedera testnet and Sepolia. Next up: ENS names for the agent and its advisors (rest of M3), the creation flow, dashboard and MCP server (M4), and a post-quantum key for owner actions (M5).
+M1 (contracts), M2 (the agent and its committee) and M3 (six advisors, usage billing, event-driven pace, ENS names) run on Hedera testnet and Sepolia. Next up: the creation flow, dashboard and MCP server (M4), and a post-quantum key for owner actions (M5).
 
 ## Uniswap v4 on Hedera
 
@@ -97,7 +97,7 @@ Why test tokens instead of Sepolia's faucet USDC and WETH: the hook only attache
 4. **Guard, by code.** [`guard.ts`](agent/src/guard.ts) clamps the order to the bands, the daily cap and the pool's impact limit, and blocks trading while the pool price is more than 3% away from the market.
 5. **Execute.** The agent's own key calls the vault. The vault enforces its on-chain limits and the hook enforces the impact guardrail.
 6. **Pay.** The agent pays Moneta for the models it used, from the operating budget (see Billing).
-7. **Log.** Every cycle (opinions, decision, veto, outcome, receipt, payment) goes to an HCS topic only the agent's key can write to.
+7. **Log.** Every cycle (opinions, decision, veto, outcome, receipt, payment) goes to an HCS topic only the agent's key can write to, and a summary goes to the agent's ENS name (see ENS).
 
 ### The six advisors
 
@@ -171,6 +171,47 @@ MONETA_NETWORK=sepolia npm run agent         # same, on Sepolia (mUSD/mETH)
 ```
 
 `MONETA_TEAM` (`all` or a comma list) and `MONETA_TIER` override the hired team for one run. On testnet the loop also runs a keeper that moves the demo pool back to the market price when it drifts more than 1%; on mainnet, arbitrage does that.
+
+## ENS: every agent has a name
+
+Moneta's agents live under one ENSv2 namespace on Sepolia. The investor agent is `san.moneta.eth`; the advisor team is `advisors.moneta.eth`. Names resolve through ENS's Universal Resolver, so any ENS client finds them, and the official app shows them: [san.moneta.eth](https://sepolia.app.ens.domains/san.moneta.eth).
+
+```
+moneta.eth                     Moneta: the treasury that receives cycle payments
+├── advisors.moneta.eth        the shared advisor team
+│   ├── steady · trend · opportunities · yield · news · flows
+│   └── director · risk        (each <seat>.advisors.moneta.eth)
+└── san.moneta.eth             an investor agent, on a resolver of its own
+```
+
+What `san.moneta.eth` publishes, built from the live deployments and the owner's saved profile and team:
+
+| Record | Standard | Content |
+|---|---|---|
+| Address, ENSIP-11 chain addresses | ENSIP-9, ENSIP-11 | The vault on Sepolia and on Hedera testnet. Paying the name pays the vault |
+| `agent-registration[<registry>][<id>]` | [ENSIP-25](https://docs.ens.domains/ensip/25) | Links the name to ERC-8004 agent #11627 (Sepolia) and #266 (Hedera). The other direction holds too: each vault's ERC-8004 registration file names `san.moneta.eth` as its ENS service |
+| `agent-context` | [ENSIP-26](https://docs.ens.domains/ensip/26) | Profile, limits, hired team (by advisor name), tier and pace on each chain |
+| `accounts[<chain>]`, `accounts[<chain>][<account>]` | [ENSIP-28](https://docs.ens.domains/ensip/28) | The agent key it operates with, on both chains, each with an EIP-712 consent signed by that key |
+| `payment-preference` | [ENSIP-31](https://docs.ens.domains/ensip/31) | mUSD on Sepolia first, then mUSD on Hedera testnet (ERC-7930 entries) |
+| `moneta.last-cycle` | Enhanced Access Control | Written by the agent's own key after every cycle: the move, the tx, what it paid and the receipt hash |
+
+**Delegation.** The owner grants the agent key `ROLE_SET_TEXT` scoped to the `moneta.last-cycle` key (`grantSetterRoles` on the agent's PermissionedResolver). The agent can update its status and nothing else: writing `agent-context` reverts. Each agent gets its own resolver because EAC scopes a record key across every name a resolver serves.
+
+Each advisor name carries what the seat does, what it reads, its model on each tier and its price per cycle; its address is Moneta's treasury, because paying an advisor pays Moneta.
+
+| | Address |
+|---|---|
+| moneta.eth registry / resolver | [`0xf18c…e6c1`](https://sepolia.etherscan.io/address/0xf18c81E82Fe67b8fEBaEFEF697ffA957516Ee6c1) / [`0xb07A…6d19`](https://sepolia.etherscan.io/address/0xb07A8876b9f36fb99aA86A0Ec9ef5291b20d6d19) |
+| advisors.moneta.eth registry | [`0xbA5E…4e31`](https://sepolia.etherscan.io/address/0xbA5EF357CEC30466266C5cD23B9e26a9fF604e31) |
+| san.moneta.eth resolver | [`0xd195…2AF7`](https://sepolia.etherscan.io/address/0xd195aA797DeaE7B19C4b92D64462c12D4e752AF7) |
+| Sample record update by the agent key | [tx](https://sepolia.etherscan.io/tx/0x0c4d042b76d1ed268b88737e970bb016dec162fb1da714f85c9f0231ab8f0cce) |
+
+```bash
+npm run ens:setup -- --agent san   # register moneta.eth, the advisor names and the agent's name; publish records (re-runnable)
+npm run ens:verify -- --name san.moneta.eth   # check it as a client would: Universal Resolver, both ERC-8004 registries, consents, delegation
+```
+
+Code: [`agent/src/ens/`](agent/src/ens). Contract addresses come from ENS's Sepolia ENSv2 deployment.
 
 ## Develop
 

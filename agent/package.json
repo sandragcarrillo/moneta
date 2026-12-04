@@ -10,6 +10,8 @@
     "cycle": "tsx src/cycle.ts",
     "agent": "tsx src/agent.ts",
     "estimate": "tsx src/estimate.ts",
+    "ens:setup": "tsx src/ens/setup.ts",
+    "ens:verify": "tsx src/ens/verify.ts",
     "typecheck": "tsc -p ."
   },
   "keywords": [],

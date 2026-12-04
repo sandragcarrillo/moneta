@@ -8,7 +8,7 @@ import { parseAbi } from "viem";
 import { AGENT_DIR, NETWORK, ASSET } from "./config.js";
 import { publicClient } from "./chain.js";
 import { ALL_ADVISORS, type AdvisorRole } from "./profile.js";
-import { seatModel, MARGIN, type Seat, type Tier } from "./pricing.js";
+import { seatModel, MARGIN, MEASURED_SEAT_USD, type Seat, type Tier } from "./pricing.js";
 import { PACES } from "./triggers.js";
 import type { Pace } from "./team.js";
 
@@ -22,13 +22,7 @@ const tier = arg("tier", "standard") as Tier;
 const pace = arg("pace", "normal") as Pace;
 
 // ---- cost per seat, from receipts
-const MEASURED: Record<string, number> = {
-  "claude-haiku-5-5": 0.0004, // desk advisor
-  "claude-sonnet-5-5": 0.0052, // desk advisor on pro
-  news: 0.06, // Sonnet + one web search, fresh
-  director: 0.017,
-  risk: 0.011,
-};
+const MEASURED = MEASURED_SEAT_USD;
 const samples: Record<string, number[]> = {};
 const stateRoot = path.join(AGENT_DIR, "state");
 for (const net of existsSync(stateRoot) ? readdirSync(stateRoot) : []) {

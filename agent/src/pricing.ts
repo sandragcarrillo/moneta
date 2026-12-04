@@ -32,6 +32,15 @@ export function seatModel(seat: Seat, tier: Tier): Model {
   return SEAT_MODEL[seat];
 }
 
+/** Model cost per seat per cycle, measured on testnet receipts (2026-12-04). Defaults for estimates and published prices. */
+export const MEASURED_SEAT_USD: Record<string, number> = {
+  "claude-haiku-5-5": 0.0004, // desk advisor, standard
+  "claude-sonnet-5-5": 0.0052, // desk advisor, pro
+  news: 0.06, // Sonnet + one web search, fresh; cached for 12 hours
+  director: 0.017,
+  risk: 0.011,
+};
+
 /** Moneta's margin over model cost. The owner pays cost × (1 + MARGIN) from the operating budget. */
 export const MARGIN = 0.3;
 

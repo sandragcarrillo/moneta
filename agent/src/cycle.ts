@@ -13,6 +13,8 @@ import { runCommittee } from "./committee.js";
 import { guard } from "./guard.js";
 import { execute, type Execution } from "./execute.js";
 import { logToHcs, closeHcs } from "./hcs.js";
+import { agentEnsName, publishCycle } from "./ens/publish.js";
+import { advisorName } from "./ens/records.js";
 
 const profileFile = path.join(STATE_DIR, "profile.json");
 if (!existsSync(profileFile)) throw new Error("Apply a profile first: npm run profile -- profiles/moderate.json");
@@ -77,8 +79,10 @@ console.log(payment.tx ? `  paid ${payment.paidUsd} USD from the operating budge
 if (payment.absorbedUsd > 0.0001) console.log(`  absorbed by Moneta (above the owner's per-cycle cap or the budget): ${payment.absorbedUsd.toFixed(4)} USD`);
 
 const short = (s: string) => (s.length > 220 ? s.slice(0, 217) + "..." : s);
+const ensName = agentEnsName();
 const entry = {
   v: 1,
+  agent: ensName,
   vault: d.vault,
   agentId: d.agentId,
   at: snap.at,
@@ -87,7 +91,7 @@ const entry = {
   network: NETWORK,
   asset: ASSET.symbol,
   assetUsd: Math.round(snap.price.marketUsdPerAsset * 1e5) / 1e5,
-  advisors: c.opinions.map((o) => ({ role: o.role, action: o.opinion?.action ?? null, usd: o.opinion?.amountUsd ?? 0 })),
+  advisors: c.opinions.map((o) => ({ role: o.role, ens: advisorName(o.role), action: o.opinion?.action ?? null, usd: o.opinion?.amountUsd ?? 0 })),
   decision: dec ? { action: dec.action, usd: dec.amountUsd, why: short(dec.reasoning) } : null,
   risk: c.review ? { approve: c.review.approve, why: short(c.review.reasoning) } : null,
   outcome: { status: outcome.status, tx: outcome.tx?.split("/").pop(), detail: short(outcome.detail) },
@@ -102,8 +106,21 @@ const hcs = await logToHcs(entry).catch((e) => (console.log(`HCS failed: ${Strin
 if (hcs) console.log(`Decision log: message #${hcs.sequence} on ${hcs.url}`);
 closeHcs();
 
+// The agent's own name carries its latest cycle, written with the agent's key (Enhanced Access Control).
+const ens = await publishCycle({
+  network: NETWORK,
+  at: snap.at,
+  action: dec ? `${dec.action} ${dec.amountUsd} USD` : "none",
+  outcome: outcome.status,
+  tx: outcome.tx ?? null,
+  paidUsd: payment.paidUsd,
+  receiptHash: payment.receiptHash,
+  hcs: hcs?.url ?? null,
+}).catch((e) => (console.log(`ENS record failed: ${String(e).slice(0, 200)}`), null));
+if (ens) console.log(`${ensName} updated its "last-cycle" record: ${ens}`);
+
 mkdirSync(path.join(STATE_DIR, "cycles"), { recursive: true });
 writeFileSync(
   path.join(STATE_DIR, "cycles", `${snap.at.replace(/[:.]/g, "-")}.json`),
-  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, committee: c, bill, payment, refill, outcome, hcs }, null, 2),
+  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, committee: c, bill, payment, refill, outcome, hcs, ens }, null, 2),
 );

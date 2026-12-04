@@ -1,0 +1,11 @@
+{
+  "agents": {
+    "san": {
+      "resolver": "0xd195aA797DeaE7B19C4b92D64462c12D4e752AF7"
+    }
+  },
+  "monetaResolver": "0xb07A8876b9f36fb99aA86A0Ec9ef5291b20d6d19",
+  "monetaRegistry": "0xf18c81E82Fe67b8fEBaEFEF697ffA957516Ee6c1",
+  "expiry": 1827946020,
+  "advisorsRegistry": "0xbA5EF357CEC30466266C5cD23B9e26a9fF604e31"
+}
