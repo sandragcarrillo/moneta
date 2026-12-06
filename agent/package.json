@@ -18,7 +18,8 @@
     "server": "tsx src/server.ts",
     "seed": "tsx src/seed.ts",
     "team:accounts": "tsx src/team-accounts.ts",
-    "team:check": "tsx src/team-check.ts"
+    "team:check": "tsx src/team-check.ts",
+    "advisors:reputation": "tsx src/advisors-reputation.ts"
   },
   "keywords": [],
   "author": "",

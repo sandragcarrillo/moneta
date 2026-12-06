@@ -12,6 +12,7 @@ import { forModel } from "./snapshot.js";
 import { yieldDesk, flowsDesk } from "./desks.js";
 import { seatModel, type Seat, type Tier, type Usage } from "./pricing.js";
 import { buyOpinion, teamUrl, type Purchase } from "./x402.js";
+import { lessonsFor, trackRecord, HORIZON_H } from "./reputation.js";
 
 const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY") });
 
@@ -81,7 +82,7 @@ function writeNewsCache(opinion: Opinion) {
 
 type Ask<T> = { data: T | null; usage: Usage };
 
-async function ask<T extends z.ZodType>(seat: Seat, model: string, system: string, user: string, schema: T, opts: { webSearch?: boolean } = {}): Promise<Ask<z.infer<T>>> {
+export async function ask<T extends z.ZodType>(seat: Seat, model: string, system: string, user: string, schema: T, opts: { webSearch?: boolean } = {}): Promise<Ask<z.infer<T>>> {
   const params: Record<string, unknown> = {
     model,
     max_tokens: opts.webSearch ? 12000 : 6000,
@@ -133,6 +134,8 @@ export interface SeatRequest {
   desk?: unknown;
   opinions?: unknown;
   decision?: unknown;
+  /** Director only: each seat's version and average mark over its recent opinions. */
+  trackRecord?: unknown;
 }
 export interface SeatAnswer {
   data: Opinion | Decision | Review | null;
@@ -149,8 +152,8 @@ export async function answerSeat(seat: Seat, tier: Tier, req: SeatRequest): Prom
     return ask(
       seat,
       model,
-      `${SHARED}\n\nYou are the Director. The owner hired the advisors below. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.`,
-      `Current state:\n${req.state}\n\n${req.limits}\n\nAdvisors:\n${JSON.stringify(req.opinions, null, 2)}\n\nDecide this cycle's move.`,
+      `${SHARED}\n\nYou are the Director. The owner hired the advisors below. Weigh their opinions against the state and the profile, then decide one move. You may overrule them; say why.${req.trackRecord ? `\n\nEach advisor has a track record: its average score (0 to 100) over its recent opinions, each marked by code against the market ${HORIZON_H} hours later. Give more weight to advisors with a strong record and less to weak ones; a seat with fewer than 3 marked opinions has no record yet. Mention a record when it changes your call.` : ""}`,
+      `Current state:\n${req.state}\n\n${req.limits}\n\nAdvisors:\n${JSON.stringify(req.opinions, null, 2)}${req.trackRecord ? `\n\nTrack record:\n${JSON.stringify(req.trackRecord, null, 2)}` : ""}\n\nDecide this cycle's move.`,
       Decision,
     );
   }
@@ -164,10 +167,14 @@ export async function answerSeat(seat: Seat, tier: Tier, req: SeatRequest): Prom
     );
   }
   const extra = req.desk ? `\n\nYour desk data:\n${JSON.stringify(req.desk, null, 2)}` : "";
+  const { version, lessons } = lessonsFor(seat);
+  const inherited = lessons.length
+    ? `\n\nYou are version ${version} of this seat. Earlier versions were fired because their calls, marked against the market ${HORIZON_H} hours later, scored too low. Lessons from their post-mortems, which you must follow:\n${lessons.map((l) => `- ${l}`).join("\n")}`
+    : "";
   return ask(
     seat,
     model,
-    `${SHARED}\n\n${ROLES[seat]}`,
+    `${SHARED}\n\n${ROLES[seat]}${inherited}`,
     `Today is ${req.today}.\n\nCurrent state:\n${req.state}${extra}\n\n${req.limits}\n\nGive your opinion for this cycle.`,
     Opinion,
     { webSearch: seat === "news" },
@@ -223,7 +230,8 @@ export async function runCommittee(policy: Policy, snap: Snapshot, team: Advisor
   const purchases: Purchase[] = [];
   const { opinions, usage } = await runAdvisors(policy, snap, team, purchases);
 
-  const dec = await callSeat("director", { network: NETWORK, today, state, limits, opinions }, purchases);
+  const record = trackRecord([...team, "director"]);
+  const dec = await callSeat("director", { network: NETWORK, today, state, limits, opinions, trackRecord: record }, purchases);
   usage.push(dec.usage);
   const decision = dec.data as Decision | null;
   if (!decision || decision.action === "hold") return { opinions, decision, review: null, usage, purchases };

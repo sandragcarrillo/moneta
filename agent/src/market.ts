@@ -65,3 +65,9 @@ export async function priceHistory(): Promise<{ hoursAgo: number; usdPerAsset: n
   }
   return Promise.all(HOURS_BACK.map(async (h) => ({ hoursAgo: h, usdPerAsset: await mirrorRate(now - h * 3600) })));
 }
+
+/** Market price at a past moment (unix seconds): the last Chainlink round or mirror-node rate at or before it. */
+export async function priceAt(ts: number): Promise<number> {
+  if (NETWORK === "sepolia") return chainlinkAt(ts, await latest());
+  return mirrorRate(ts);
+}

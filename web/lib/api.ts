@@ -172,7 +172,27 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** One seat's record: opinions marked against the market hours later, its version and the versions fired before it. */
+export interface SeatRecord {
+  seat: string;
+  ens: string;
+  version: number;
+  agentId: number | null;
+  average: number | null;
+  opinions: number;
+  recent: { at: string; net: Network; version: number; action: string; movePct: number; score: number; tx: string | null }[];
+  fired: { version: number; agentId: number | null; at: string; average: number; opinions: number; postMortem: string; lessons: string; successorAgentId: number | null; ens: string | null }[];
+}
+export interface Advisors {
+  horizonHours: number;
+  fireBelow: number;
+  window: number;
+  reputationRegistry: string;
+  seats: SeatRecord[];
+}
+
 export const api = {
+  advisors: () => call<Advisors>("/api/advisors"),
   agents: (owner?: string) => call<Agent[]>(`/api/agents${owner ? `?owner=${owner}` : ""}`),
   agent: (name: string, cycles = 20) => call<Agent[]>(`/api/agents/${encodeURIComponent(name)}?cycles=${cycles}`),
   profile: (answers: Answers) => call<Policy>("/api/profile", { method: "POST", body: JSON.stringify(answers) }),

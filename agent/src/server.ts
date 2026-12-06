@@ -27,6 +27,8 @@ import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme as ExactHederaServer } from "@x402/hedera/exact/server";
 import { answerSeat, type SeatRequest } from "./committee.js";
 import { ExactEvmScheme as ExactEvmServer } from "@x402/evm/exact/server";
+import { readReputation, standing, MARKED, HORIZON_H, FIRE_BELOW, FIRE_WINDOW, REPUTATION_REGISTRY } from "./reputation.js";
+import { ADVISORS_NAME } from "./ens/ens.js";
 import { FACILITATOR_URL, HBAR, SEATS, SEPOLIA_MUSD, SEPOLIA_X402, TIERS, X402_NETWORK, hbarUsd, seatPriceMusd, seatPriceTinybars, seatPriceUsd, sepoliaFacilitator, teamAccounts } from "./x402.js";
 
 restoreSeed();
@@ -198,6 +200,31 @@ app.post("/api/profile", async (c) => c.json(profileFor((await c.req.json()) as 
 app.post("/api/prepare", async (c) => c.json(await prepareCreate((await c.req.json()) as CreateRequest)));
 app.post("/api/agents/sync", async (c) => c.json(toJson(await syncOnce())));
 app.get("/api/paces", (c) => c.json(PACES));
+// Each seat's track record: opinions marked against the market 6 hours later (ERC-8004 feedback on Sepolia), its
+// current version and every version fired before it, with the post-mortem.
+app.get("/api/advisors", (c) => {
+  const r = readReputation();
+  return c.json({
+    horizonHours: HORIZON_H,
+    fireBelow: FIRE_BELOW,
+    window: FIRE_WINDOW,
+    reputationRegistry: REPUTATION_REGISTRY,
+    seats: MARKED.map((seat) => {
+      const rec = r.seats[seat];
+      const st = standing(rec);
+      return {
+        seat,
+        ens: `${seat}.${ADVISORS_NAME}`,
+        version: st.version,
+        agentId: rec?.identities[String(st.version)] ?? null,
+        average: st.average,
+        opinions: st.opinions,
+        recent: (rec?.marks ?? []).slice(-6).reverse().map((m) => ({ at: m.at, net: m.net, version: m.version, action: m.action, movePct: m.movePct, score: m.score, tx: m.tx ?? null })),
+        fired: (rec?.fired ?? []).map((f) => ({ version: f.version, agentId: f.agentId, at: f.at, average: f.average, opinions: f.opinions, postMortem: f.postMortem, lessons: f.lessons, successorAgentId: f.successorAgentId, ens: f.ens ?? null })),
+      };
+    }),
+  });
+});
 
 // ---------------------------------------------------------------- the investment team, sold per opinion over x402
 // POST /team/<tier>/<seat> answers one seat for one cycle. Unpaid requests get 402 with two ways to pay: HBAR on

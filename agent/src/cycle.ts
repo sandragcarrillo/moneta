@@ -11,6 +11,7 @@ import { refillFromProfit, payForCycle, MIN_BUDGET_USD } from "./billing.js";
 import { takeSnapshot, readLedger, writeLedger } from "./snapshot.js";
 import { runCommittee } from "./committee.js";
 import { x402Label } from "./x402.js";
+import { markDue, seatVersions } from "./reputation.js";
 import { guard } from "./guard.js";
 import { execute, type Execution } from "./execute.js";
 import { logToHcs, closeHcs } from "./hcs.js";
@@ -41,6 +42,10 @@ if (snap.budget.usd < MIN_BUDGET_USD) {
   console.log(`Operating budget below ${MIN_BUDGET_USD} USD: skipping the committee. The owner can allocate more, or profit will refill it.`);
   process.exit(0);
 }
+
+// Mark the team's past calls first, so the Director sees today's track record (and a fired seat is replaced before it speaks).
+await markDue((s) => console.log(s)).catch((e) => console.log(`Marking failed: ${String(e).slice(0, 200)}`));
+const versions = seatVersions();
 
 const c = await runCommittee(policy, snap, team);
 const bill = receipt(c.usage);
@@ -128,5 +133,5 @@ if (ens) console.log(`${ensName} updated its "last-cycle" record: ${ens}`);
 mkdirSync(path.join(STATE_DIR, "cycles"), { recursive: true });
 writeFileSync(
   path.join(STATE_DIR, "cycles", `${snap.at.replace(/[:.]/g, "-")}.json`),
-  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, committee: c, bill, payment, refill, outcome, hcs, ens }, null, 2),
+  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, seatVersions: versions, committee: c, bill, payment, refill, outcome, hcs, ens }, null, 2),
 );

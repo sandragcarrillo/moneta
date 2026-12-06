@@ -1,0 +1,363 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T22:33:33.974Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1530.146665728208,
+      "marketUsdPerAsset": 1497.83,
+      "deviationPct": 2.1575656602023017,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1503.12148862
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1558.36
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1640.49
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1677.16
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1658.05
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 875,
+      "asset": 0.08173341636373227,
+      "assetUsd": 122.4227630320891,
+      "lpUsd": 0,
+      "totalUsd": 997.422763032089,
+      "shares": {
+        "usd": 0.8772609092458115,
+        "asset": 0.12273909075418857,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 1000,
+      "profitUsd": -2.577236967910949,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 49668.980322,
+      "maxTradeForImpactUsd": 133.90568872362763,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 125,
+      "assetMaxTradeUsd": 243.97945286176756
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 9.883,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0.117
+    }
+  },
+  "team": {
+    "advisors": [
+      "steady",
+      "trend",
+      "opportunities",
+      "yield",
+      "news",
+      "flows"
+    ],
+    "tier": "standard",
+    "pace": "normal"
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 130,
+          "confidence": 0.6,
+          "reasoning": "ETH is at 12% of the portfolio, below the 25% floor of the asset band, so a buy is needed to get back inside it. The pool trades about 2.2% above the market price and the trade costs 20 bps in fees, so I keep the size at 130 USD, just under the 134 USD impact limit, to avoid overpaying."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "ETH has fallen about 8.7% over the last 24 hours and about 9% from the 72-hour high, which is a clear downtrend rather than noise. The asset weight is below its band, but buying into a falling trend would be leaning against the move, so I would wait for the price to stabilize before adding ETH."
+        }
+      },
+      {
+        "role": "opportunities",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "The pool price sits about 2.2% above the market price, so buying ETH in the pool now would mean paying a premium, and the trade fee plus price impact would eat much of any gain. There is no realized profit to sweep into the pool, since the portfolio is slightly below basis. Waiting for the pool to come back in line with the market is the better choice."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.8,
+          "reasoning": "There is no realized profit to sweep (sweepableUsd is 0, and the portfolio is slightly under its 1000 USD basis at about -2.58 USD), and no liquidity is committed yet, so there is nothing to add or remove. Adding liquidity would need about 497 USD to unlock the fee discount, which is more than the USD available and would move the portfolio away from its asset band, so waiting is the better choice."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "[from 2026-12-04T20:57:48.939Z] I ran one search and found only Fortune's daily price pages. They show ETH near $1,565, down about 31% in a month, and I found no upgrade, outage, listing, regulation or unlock news. The search was thin, so I can't rule out a catalyst. With no material news and a falling price, I see no reason to buy, and the portfolio holds no ETH to sell, so hold."
+        }
+      },
+      {
+        "role": "flows",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "ETH is below the asset band at about 12% of the portfolio, so a buy would be justified on allocation grounds. The pool price is about 2.2% above the market price, though, so buying now would mean paying a premium on top of the swap fee, and the network signals are too slow to justify overriding that. I would wait for the pool to move back toward the market price and then buy in one trade within the impact limit."
+        }
+      }
+    ],
+    "decision": {
+      "action": "hold",
+      "amountUsd": 0,
+      "confidence": 0.6,
+      "reasoning": "ETH is at about 12% of the portfolio, below the 25% floor, so a buy is owed. However, the pool trades 2.2% above the market price while ETH is falling, so buying now would pay roughly 3 USD in premium on a 130 USD trade on top of fees. I am holding this cycle and overruling steady's buy, and I plan to buy within the 134 USD impact limit once the pool price moves back toward the market.",
+      "followed": [
+        "opportunities",
+        "flows",
+        "trend",
+        "yield"
+      ]
+    },
+    "review": null,
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1937,
+        "outputTokens": 899,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1902,
+        "outputTokens": 396,
+        "searches": 0
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1917,
+        "outputTokens": 556,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2341,
+        "outputTokens": 170,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2132,
+        "outputTokens": 711,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 3144,
+        "outputTokens": 611,
+        "searches": 0
+      }
+    ],
+    "purchases": [
+      {
+        "seat": "yield",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.000521,
+        "atomic": "521",
+        "payTo": "0xdab997eed87275967ca21da7f5ff165c9424ee0b",
+        "usd": 0.000521,
+        "tx": "0x4898c69ad20b9ca83eb7338a38ec7e5ddbbefd4081b639e9bf354aab0083722a",
+        "url": "https://sepolia.etherscan.io/tx/0x4898c69ad20b9ca83eb7338a38ec7e5ddbbefd4081b639e9bf354aab0083722a"
+      },
+      {
+        "seat": "flows",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.000521,
+        "atomic": "521",
+        "payTo": "0x15323478345fefc23dc00007f71a79612cb4e0d3",
+        "usd": 0.000521,
+        "tx": "0x7e6c5f6e2e0d35d0883d4e7d96c0afcab6a908c188fd4a6a56b59df9adbbd02a",
+        "url": "https://sepolia.etherscan.io/tx/0x7e6c5f6e2e0d35d0883d4e7d96c0afcab6a908c188fd4a6a56b59df9adbbd02a"
+      },
+      {
+        "seat": "opportunities",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.000521,
+        "atomic": "521",
+        "payTo": "0xc784b6b92de15bc7b7dc89d8cb7e7ece93b88b1e",
+        "usd": 0.000521,
+        "tx": "0xd275580b6da006494f3f8127e97b8a3243799264eb430cb927496434f4545ab3",
+        "url": "https://sepolia.etherscan.io/tx/0xd275580b6da006494f3f8127e97b8a3243799264eb430cb927496434f4545ab3"
+      },
+      {
+        "seat": "steady",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.000521,
+        "atomic": "521",
+        "payTo": "0x1261e17fd4c82f0706a0048d44c8bbf0a426e1fb",
+        "usd": 0.000521,
+        "tx": "0x35b4317e5e99d027d54b139d069c84e91d102d1de88a4dc8b3ac8280f8592126",
+        "url": "https://sepolia.etherscan.io/tx/0x35b4317e5e99d027d54b139d069c84e91d102d1de88a4dc8b3ac8280f8592126"
+      },
+      {
+        "seat": "trend",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.000521,
+        "atomic": "521",
+        "payTo": "0x685d4fcccf108c8d49f28a4544ed361d0e40685b",
+        "usd": 0.000521,
+        "tx": "0xe37fecf07a3496915abf80a30579c0709e2be5f05f6ce1848b2accb2feea48bc",
+        "url": "https://sepolia.etherscan.io/tx/0xe37fecf07a3496915abf80a30579c0709e2be5f05f6ce1848b2accb2feea48bc"
+      },
+      {
+        "seat": "director",
+        "network": "eip155:11155111",
+        "unit": "mUSD",
+        "amount": 0.0221,
+        "atomic": "22100",
+        "payTo": "0xb2d9cba75b065de742666b5935c3d35fe4ba3101",
+        "usd": 0.0221,
+        "tx": "0xdf02367b4ffd11fc4aec3e77c41b0d199cd2458f2c908664479516591cc2eb99",
+        "url": "https://sepolia.etherscan.io/tx/0xdf02367b4ffd11fc4aec3e77c41b0d199cd2458f2c908664479516591cc2eb99"
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1937,
+        "outputTokens": 899,
+        "searches": 0,
+        "costUsd": 0.0006432
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1902,
+        "outputTokens": 396,
+        "searches": 0,
+        "costUsd": 0.00038820000000000006
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1917,
+        "outputTokens": 556,
+        "searches": 0,
+        "costUsd": 0.00046970000000000003
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2341,
+        "outputTokens": 170,
+        "searches": 0,
+        "costUsd": 0.0003191
+      },
+      {
+        "seat": "news",
+        "model": "cached",
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "searches": 0,
+        "costUsd": 0
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2132,
+        "outputTokens": 711,
+        "searches": 0,
+        "costUsd": 0.0005687
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 3144,
+        "outputTokens": 611,
+        "searches": 0,
+        "costUsd": 0.024796
+      }
+    ],
+    "modelCostUsd": 0.027184899999999998,
+    "chargeUsd": 0.035340369999999996
+  },
+  "payment": {
+    "owedUsd": 0.024705,
+    "paidUsd": 0.024705,
+    "absorbedUsd": 0,
+    "receiptHash": "0x9f08b65d0b9ad1afe0d760491abe4e4ba9042b6ac3072aaa221e0f8dfb56d1a3",
+    "tx": "https://sepolia.etherscan.io/tx/0x492f7905d490956d74ee69421e1e0aea64bb29ed55e4187149e68f256d937eb2"
+  },
+  "refill": null,
+  "outcome": {
+    "status": "hold",
+    "detail": "ETH is at about 12% of the portfolio, below the 25% floor, so a buy is owed. However, the pool trades 2.2% above the market price while ETH is falling, so buying now would pay roughly 3 USD in premium on a 130 USD trade on top of fees. I am holding this cycle and overruling steady's buy, and I plan to buy within the 134 USD impact limit once the pool price moves back toward the market."
+  },
+  "hcs": null,
+  "ens": "https://sepolia.etherscan.io/tx/0xf8309bcb7126c340a7e31c5e3e4d9059d5e0f859ed3a8457ed570221bd51fe9d"
+}

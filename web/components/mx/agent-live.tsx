@@ -6,12 +6,13 @@ import { useConnection, useEnsName } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { parseUnits } from "viem";
 import { ArrowUpRight } from "@phosphor-icons/react";
-import { api, isLive, type Agent, type Cycle, type LiveVault } from "@/lib/api";
+import { api, isLive, type Agent, type Cycle, type LiveVault, type SeatRecord } from "@/lib/api";
 import { CHAIN_ID, erc20Abi, vaultAbi } from "@/lib/chain";
 import { read, reason, send } from "@/lib/tx";
 import { ago, short } from "@/lib/content";
 import { ADV, advisorEns, band, cap, money, pctOf, pillClass, teamOf, type Tone } from "./data";
 import { MxConnect } from "./shell";
+import { Avatar } from "./setup";
 
 export function AgentLive({ name }: { name: string }) {
   const { data, error } = useQuery({ queryKey: ["agent", name], queryFn: () => api.agent(name, 30), refetchInterval: 30_000 });
@@ -66,6 +67,7 @@ export function AgentLive({ name }: { name: string }) {
           {isLive(a.live) ? <Stats a={a} v={a.live} /> : <div className="mx-card text-[14px] text-mx-soft">Vault unavailable: {a.live.error}</div>}
           <Moves a={a} />
           <CycleCard a={a} sel={sel} setSel={setSel} />
+          <TeamRecord a={a} />
         </div>
         <Investor a={a} sel={sel} setSel={setSel} />
       </div>
@@ -189,6 +191,94 @@ function Moves({ a }: { a: Agent }) {
         Trades: <b className="font-semibold text-mx-text">{a.asset} on {a.networkLabel}</b> · Max price impact {p.maxImpactBps / 100}%, enforced by MonetaHook
       </p>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- the team's record
+
+const ENS_APP = "https://sepolia.app.ens.domains";
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function TeamRecord({ a }: { a: Agent }) {
+  const { data } = useQuery({ queryKey: ["advisors"], queryFn: api.advisors, refetchInterval: 60_000 });
+  if (!data || !a.team) return null;
+  const seats = [...a.team.advisors, "director"].map((s) => data.seats.find((x) => x.seat === s)).filter((x): x is SeatRecord => !!x);
+  return (
+    <section className="mx-card flex flex-col gap-3.5" aria-labelledby="team-record">
+      <div className="flex flex-wrap items-baseline justify-between gap-2.5">
+        <h3 id="team-record" className="text-[18px] font-bold">
+          Your team&apos;s record
+        </h3>
+        <Ext href={`https://sepolia.etherscan.io/address/${data.reputationRegistry}`} className="text-[13px]">
+          ERC-8004 feedback
+        </Ext>
+      </div>
+      <p className="max-w-[62ch] text-[13px] leading-normal text-mx-muted">
+        Every call is marked by code against the market {data.horizonHours} hours later: a buy scores when the price rises, a sell when it falls, a hold sits at 50. An
+        advisor under {data.fireBelow} over its last {data.window} calls is fired and replaced by a new version that inherits the lessons.
+      </p>
+      <ul className="flex flex-col divide-y divide-mx-line">
+        {seats.map((s) => (
+          <SeatRow key={s.seat} s={s} bar={data.fireBelow} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SeatRow({ s, bar }: { s: SeatRecord; bar: number }) {
+  const name = ADV[s.seat as keyof typeof ADV]?.name ?? cap(s.seat);
+  const tone = s.average == null ? "bg-mx-edge" : s.average >= 50 ? "bg-mx-lime" : s.average >= bar ? "bg-mx-warn" : "bg-mx-bad";
+  return (
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-3">
+        <Avatar role={s.seat} size={30} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold">
+            {name}
+            <span className="mx-mono text-[12px] font-normal text-mx-muted">v{s.version}</span>
+            <Ext href={`${ENS_APP}/${s.ens}`} className="mx-mono truncate text-[12px] font-normal">
+              {s.ens}
+            </Ext>
+          </p>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-mx-line" role="img" aria-label={s.average == null ? "No marked calls yet" : `${s.average} out of 100`}>
+              {s.average != null && <span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(2, s.average)}%` }} />}
+              <span aria-hidden className="absolute inset-y-0 w-px bg-mx-soft/60" style={{ left: `${bar}%` }} />
+            </div>
+            <span className="mx-num w-[132px] shrink-0 text-right text-[12.5px] text-mx-soft">
+              {s.average == null ? "No marked calls yet" : `${s.average}/100 · ${s.opinions} call${s.opinions === 1 ? "" : "s"}`}
+            </span>
+          </div>
+        </div>
+      </div>
+      {s.fired.map((f) => (
+        <details key={f.version} className="group ml-[42px] rounded-xl border border-mx-line bg-mx-bg/40 px-3 py-2 text-[13px]">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-mx-soft marker:hidden">
+            <span className={pillClass("bad")}>Fired</span>
+            <span>
+              v{f.version} on {dayOf(f.at)}, {f.average}/100 over {f.opinions} calls
+            </span>
+            <span className="ml-auto text-mx-muted transition-transform group-open:rotate-90" aria-hidden>
+              ›
+            </span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-2 leading-[1.5]">
+            <p className="text-mx-soft">{f.postMortem}</p>
+            <p className="mt-1 text-[12.5px] font-semibold text-mx-text">What v{f.version + 1} inherits</p>
+            <p className="whitespace-pre-line text-mx-soft">{f.lessons}</p>
+            <p className="text-[12px] text-mx-muted">
+              ERC-8004 #{f.agentId} marked inactive, v{f.version + 1} is #{f.successorAgentId}.{" "}
+              {f.ens && (
+                <Ext href={f.ens} className="text-[12px]">
+                  ENS update
+                </Ext>
+              )}
+            </p>
+          </div>
+        </details>
+      ))}
+    </li>
   );
 }
 

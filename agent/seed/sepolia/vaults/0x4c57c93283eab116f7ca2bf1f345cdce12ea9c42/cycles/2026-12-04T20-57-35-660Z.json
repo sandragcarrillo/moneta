@@ -1,0 +1,378 @@
+{
+  "snapshot": {
+    "at": "2026-12-04T20:57:35.660Z",
+    "profile": "moderate",
+    "bands": {
+      "asset": [
+        0.25,
+        0.55
+      ],
+      "lp": [
+        0.1,
+        0.4
+      ]
+    },
+    "price": {
+      "poolUsdPerAsset": 1522.4700000000003,
+      "marketUsdPerAsset": 1522.47,
+      "deviationPct": 1.4934525832576802e-14,
+      "history": [
+        {
+          "hoursAgo": 1,
+          "usdPerAsset": 1553.97230893
+        },
+        {
+          "hoursAgo": 6,
+          "usdPerAsset": 1566.46
+        },
+        {
+          "hoursAgo": 24,
+          "usdPerAsset": 1601.64210969
+        },
+        {
+          "hoursAgo": 72,
+          "usdPerAsset": 1683.56
+        },
+        {
+          "hoursAgo": 168,
+          "usdPerAsset": 1665.70237924
+        }
+      ],
+      "source": "Chainlink ETH/USD on Sepolia"
+    },
+    "portfolio": {
+      "usd": 1000,
+      "asset": 0,
+      "assetUsd": 0,
+      "lpUsd": 0,
+      "totalUsd": 1000,
+      "shares": {
+        "usd": 1,
+        "asset": 0,
+        "lp": 0
+      }
+    },
+    "pnl": {
+      "basisUsd": 1000,
+      "profitUsd": 0,
+      "sweptUsd": 0,
+      "sweepableUsd": 0
+    },
+    "pool": {
+      "depthUsdPerSide": 49544.230322,
+      "maxTradeForImpactUsd": 133.5693674510753,
+      "maxImpactBps": 60
+    },
+    "fees": {
+      "agentBps": 20,
+      "anonymousBps": 30
+    },
+    "limits": {
+      "maxTradeUsd": 250,
+      "dailyCapUsd": 800,
+      "approvalAboveUsd": 150,
+      "spentTodayUsd": 0,
+      "assetMaxTradeUsd": 242.75542071758125
+    },
+    "pendingApprovals": 0,
+    "budget": {
+      "usd": 10,
+      "capUsd": 50,
+      "maxChargePerCycleUsd": 0.5,
+      "totalChargedUsd": 0
+    }
+  },
+  "team": {
+    "advisors": [
+      "steady",
+      "trend",
+      "opportunities",
+      "yield",
+      "news",
+      "flows"
+    ],
+    "tier": "standard",
+    "pace": "normal"
+  },
+  "committee": {
+    "opinions": [
+      {
+        "role": "steady",
+        "opinion": {
+          "action": "buy",
+          "amountUsd": 125,
+          "confidence": 0.7,
+          "reasoning": "The portfolio is 100% USD and the asset share is 0%, below the 25% minimum for the moderate profile, so a rebalance toward ETH is within the bands. I am capping the buy at 125 USD, under the 134 USD pool impact limit, so the hook does not revert it; the position will still sit below the band, so more buys may be needed over later cycles."
+        }
+      },
+      {
+        "role": "trend",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.7,
+          "reasoning": "ETH is down about 5% over the last 24 hours and about 10% over three days, so the trend is clearly down, and buying now would go against it. The portfolio holds no ETH and no realized profit, so there is nothing to sell or move into the pool."
+        }
+      },
+      {
+        "role": "opportunities",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.7,
+          "reasoning": "Pool and market prices match exactly, so there is no pool drift to exploit. ETH has fallen from about 1684 to 1522 over three days, but the portfolio holds no ETH and there is no realized profit to sweep into the pool, so there is nothing asymmetric to act on today."
+        }
+      },
+      {
+        "role": "yield",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.9,
+          "reasoning": "There is no realized profit to sweep (sweepableProfitUsd is 0) and the portfolio is all USD with no ETH, so there is nothing to move into the pool. Liquidity has not been added yet, and the fee discount would need about 495 USD more committed liquidity that the portfolio does not hold, so waiting is the right call this cycle."
+        }
+      },
+      {
+        "role": "news",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "I ran one search and found only Fortune's daily price pages. They show ETH near $1,565, down about 31% in a month, and I found no upgrade, outage, listing, regulation or unlock news. The search was thin, so I can't rule out a catalyst. With no material news and a falling price, I see no reason to buy, and the portfolio holds no ETH to sell, so hold."
+        }
+      },
+      {
+        "role": "flows",
+        "opinion": {
+          "action": "hold",
+          "amountUsd": 0,
+          "confidence": 0.6,
+          "reasoning": "Base fee rose from about 0.93 to 3.77 gwei over the day, which hints at more demand, but block fullness eased slightly from 0.50 to 0.45, so the network signal is mixed. Flows signals are slow and do not justify a trade on their own, and the portfolio is still all USD with no ETH position."
+        }
+      }
+    ],
+    "decision": {
+      "action": "buy",
+      "amountUsd": 125,
+      "confidence": 0.65,
+      "reasoning": "The portfolio is entirely USD, below the 25% minimum ETH share for the moderate profile, so staying out of the band is not a choice the bands allow. I follow the steady advisor with a 125 USD buy, which stays under the 134 USD pool impact limit and the 150 USD approval threshold. The downtrend flagged by the other advisors is a reason to build the position in small steps over several cycles rather than all at once, not a reason to stay out of the band indefinitely.",
+      "followed": [
+        "steady"
+      ]
+    },
+    "review": {
+      "approve": true,
+      "reasoning": "The portfolio holds no ETH, well below the 25% minimum for the moderate profile, so a 125 USD buy moves it toward the band. The amount stays under the 134 USD impact limit and the 150 USD approval threshold, costs about 0.25 USD in fees, and buying in small steps is a sensible way to handle the downtrend."
+    },
+    "usage": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1677,
+        "outputTokens": 439,
+        "searches": 0
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1659,
+        "outputTokens": 350,
+        "searches": 0
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1674,
+        "outputTokens": 127,
+        "searches": 0
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2023,
+        "outputTokens": 147,
+        "searches": 0
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22570,
+        "outputTokens": 369,
+        "searches": 1
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1888,
+        "outputTokens": 285,
+        "searches": 0
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2811,
+        "outputTokens": 356,
+        "searches": 0
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1761,
+        "outputTokens": 128,
+        "searches": 0
+      }
+    ],
+    "purchases": [
+      {
+        "seat": "opportunities",
+        "payTo": "0.0.11734574",
+        "tinybars": "1118497",
+        "usd": 0.00052000044027,
+        "tx": "0.0.7162784@1796417851.025938718",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417851-025938718"
+      },
+      {
+        "seat": "yield",
+        "payTo": "0.0.11734575",
+        "tinybars": "1118497",
+        "usd": 0.00052000044027,
+        "tx": "0.0.7162784@1796417852.734359087",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417852-734359087"
+      },
+      {
+        "seat": "flows",
+        "payTo": "0.0.11734577",
+        "tinybars": "1118497",
+        "usd": 0.00052000044027,
+        "tx": "0.0.7162784@1796417851.528090711",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417851-528090711"
+      },
+      {
+        "seat": "trend",
+        "payTo": "0.0.11734573",
+        "tinybars": "1118497",
+        "usd": 0.00052000044027,
+        "tx": "0.0.7162784@1796417850.221713650",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417850-221713650"
+      },
+      {
+        "seat": "steady",
+        "payTo": "0.0.11734572",
+        "tinybars": "1118497",
+        "usd": 0.00052000044027,
+        "tx": "0.0.7162784@1796417852.541596846",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417852-541596846"
+      },
+      {
+        "seat": "news",
+        "payTo": "0.0.11734576",
+        "tinybars": "167774408",
+        "usd": 0.07800000002328,
+        "tx": "0.0.7162784@1796417849.304548227",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417849-304548227"
+      },
+      {
+        "seat": "director",
+        "payTo": "0.0.11734578",
+        "tinybars": "47536083",
+        "usd": 0.02210000034753,
+        "tx": "0.0.7162784@1796417864.392429071",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417864-392429071"
+      },
+      {
+        "seat": "risk",
+        "payTo": "0.0.11734579",
+        "tinybars": "30758642",
+        "usd": 0.01430000025222,
+        "tx": "0.0.7162784@1796417870.507694033",
+        "url": "https://hashscan.io/testnet/transaction/0.0.7162784-1796417870-507694033"
+      }
+    ]
+  },
+  "bill": {
+    "lines": [
+      {
+        "seat": "steady",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1677,
+        "outputTokens": 439,
+        "searches": 0,
+        "costUsd": 0.00038720000000000003
+      },
+      {
+        "seat": "trend",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1659,
+        "outputTokens": 350,
+        "searches": 0,
+        "costUsd": 0.0003409
+      },
+      {
+        "seat": "opportunities",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1674,
+        "outputTokens": 127,
+        "searches": 0,
+        "costUsd": 0.0002309
+      },
+      {
+        "seat": "yield",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 2023,
+        "outputTokens": 147,
+        "searches": 0,
+        "costUsd": 0.00027580000000000004
+      },
+      {
+        "seat": "news",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 22570,
+        "outputTokens": 369,
+        "searches": 1,
+        "costUsd": 0.05883
+      },
+      {
+        "seat": "flows",
+        "model": "claude-haiku-5-5",
+        "inputTokens": 1888,
+        "outputTokens": 285,
+        "searches": 0,
+        "costUsd": 0.00033130000000000003
+      },
+      {
+        "seat": "director",
+        "model": "claude-opus-5-5",
+        "inputTokens": 2811,
+        "outputTokens": 356,
+        "searches": 0,
+        "costUsd": 0.018364
+      },
+      {
+        "seat": "risk",
+        "model": "claude-opus-5-5",
+        "inputTokens": 1761,
+        "outputTokens": 128,
+        "searches": 0,
+        "costUsd": 0.009604
+      }
+    ],
+    "modelCostUsd": 0.0883641,
+    "chargeUsd": 0.11487333000000001
+  },
+  "payment": {
+    "owedUsd": 0.11700000282438,
+    "paidUsd": 0.117,
+    "absorbedUsd": 0,
+    "receiptHash": "0xb21639b702b0a5c2e740913f8443663d89c2e88ce22fedded7e4407f702ca6d0",
+    "tx": "https://sepolia.etherscan.io/tx/0xd1c3c48258412667ba5160414d3201471d1d0d51512464b5cd8e29356f0cfcd1"
+  },
+  "refill": null,
+  "outcome": {
+    "status": "executed",
+    "tx": "https://sepolia.etherscan.io/tx/0xf548f3de8349f15b9f207f75633a6bb0ae4646965cf39160b35a51db49660c95",
+    "detail": "bought 125 USD of ETH, received 0.0817 ETH",
+    "guardNotes": []
+  },
+  "hcs": null,
+  "ens": "https://sepolia.etherscan.io/tx/0x68dae51dad2e8b0291608bdac009aa36d8d6562de36cc6e1ea17f38f301a85ae"
+}

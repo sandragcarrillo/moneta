@@ -4,5 +4,11 @@
   },
   "hbar-demo": {
     "resolver": "0xA7f624aEdA36BFa0B2080A96eeaeccF165440245"
+  },
+  "eth-team": {
+    "resolver": "0x39a0BD14926bD76969666D6279C4C0BC8FE31aa7"
+  },
+  "hbar-team": {
+    "resolver": "0xf2c5aC8e0276322D3A756e2D04873110f63607d4"
   }
 }
