@@ -204,7 +204,7 @@ export function LastBill() {
         {c ? (
           <>
             {latest!.name ?? latest!.label}&apos;s last cycle, {c.opinions.length} advisors plus Director{c.risk ? " and Risk" : ""}
-            {c.x402?.length ? `, each opinion bought over x402 in HBAR.` : "."}
+            {c.x402?.length ? `, each opinion bought over x402 in ${c.x402[0].unit}.` : "."}
             {(c.x402?.[0]?.url ?? c.paidTx) && (
               <>
                 {" "}

@@ -235,9 +235,13 @@ interface Step {
   extra?: React.ReactNode;
 }
 
+/** x402 amounts are tiny: 4 decimals under 0.1, 2 above; mUSD opinions can be under a tenth of a cent. */
+const units = (n: number) => (n < 0.001 ? n.toFixed(6) : n < 0.1 ? n.toFixed(4) : n.toFixed(2));
+
 function stepsOf(c: Cycle, asset: string): Step[] {
   const acted = c.action !== "hold" && c.action !== "none";
-  const hbar = c.x402.reduce((s, p) => s + p.hbar, 0);
+  const paid = c.x402.reduce((s, p) => s + p.amount, 0);
+  const unit = c.x402[0]?.unit ?? "HBAR";
   const steps: Step[] = [];
   steps.push({
     title: "Snapshot",
@@ -246,7 +250,7 @@ function stepsOf(c: Cycle, asset: string): Step[] {
   steps.push({
     title: "Committee",
     detail: c.opinions.length
-      ? `${c.opinions.length} advisors answered in parallel.${c.x402.length ? ` Each opinion bought over x402: ${hbar < 0.1 ? hbar.toFixed(4) : hbar.toFixed(2)} HBAR on Hedera in total.` : ""}`
+      ? `${c.opinions.length} advisors answered in parallel.${c.x402.length ? ` Each opinion bought over x402: ${units(paid)} ${unit} ${unit === "HBAR" ? "on Hedera" : "on Sepolia"} in total.` : ""}`
       : "No advisor answered this cycle.",
     extra: c.opinions.length > 0 && <Opinions c={c} />,
   });
@@ -343,10 +347,10 @@ function Opinions({ c }: { c: Cycle }) {
                 href={p.url}
                 target="_blank"
                 rel="noreferrer"
-                title={`${money(p.usd, 4)} USD, settled on Hedera testnet`}
+                title={`${money(p.usd, 4)} USD, settled on ${p.unit === "HBAR" ? "Hedera testnet" : "Ethereum Sepolia"}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-mx-edge px-2.5 py-1 text-[12px] text-mx-soft transition-colors hover:border-mx-lime hover:text-mx-lime"
               >
-                {cap(p.seat)} <span className="mx-mono text-mx-muted">{p.hbar < 0.1 ? p.hbar.toFixed(4) : p.hbar.toFixed(2)} HBAR</span>
+                {cap(p.seat)} <span className="mx-mono text-mx-muted">{units(p.amount)} {p.unit}</span>
                 <ArrowUpRight size={10} aria-hidden />
               </a>
             </li>

@@ -26,7 +26,8 @@ import { paymentMiddleware } from "@x402/hono";
 import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme as ExactHederaServer } from "@x402/hedera/exact/server";
 import { answerSeat, type SeatRequest } from "./committee.js";
-import { FACILITATOR_URL, HBAR, SEATS, TIERS, X402_NETWORK, hbarUsd, seatPriceTinybars, seatPriceUsd, teamAccounts } from "./x402.js";
+import { ExactEvmScheme as ExactEvmServer } from "@x402/evm/exact/server";
+import { FACILITATOR_URL, HBAR, SEATS, SEPOLIA_MUSD, SEPOLIA_X402, TIERS, X402_NETWORK, hbarUsd, seatPriceMusd, seatPriceTinybars, seatPriceUsd, sepoliaFacilitator, teamAccounts } from "./x402.js";
 
 restoreSeed();
 const PORT = Number(process.env.PORT ?? 8790);
@@ -199,21 +200,36 @@ app.post("/api/agents/sync", async (c) => c.json(toJson(await syncOnce())));
 app.get("/api/paces", (c) => c.json(PACES));
 
 // ---------------------------------------------------------------- the investment team, sold per opinion over x402
-// POST /team/<tier>/<seat> answers one seat for one cycle. Unpaid requests get 402 with the price in HBAR; the
-// Blocky402 facilitator settles on Hedera testnet after the seat answers (a seat that fails is not charged).
+// POST /team/<tier>/<seat> answers one seat for one cycle. Unpaid requests get 402 with two ways to pay: HBAR on
+// Hedera testnet (Blocky402 settles) or mUSD on Sepolia with a Permit2 signature (Moneta's facilitator settles, paying
+// only gas). Settlement runs after the seat answers, so a seat that fails is not charged.
 const seatAccounts = teamAccounts();
+const evmFacilitator = sepoliaFacilitator();
 const teamRoutes = Object.fromEntries(
   TIERS.flatMap((tier) =>
     SEATS.filter((seat) => seatAccounts[seat]).map((seat) => [
       `POST /team/${tier}/${seat}`,
       {
-        accepts: {
-          scheme: "exact",
-          network: X402_NETWORK,
-          payTo: seatAccounts[seat]!.accountId,
-          price: async () => ({ amount: (await seatPriceTinybars(seat, tier)).toString(), asset: HBAR }),
-          maxTimeoutSeconds: 300,
-        },
+        accepts: [
+          {
+            scheme: "exact",
+            network: X402_NETWORK,
+            payTo: seatAccounts[seat]!.accountId,
+            price: async () => ({ amount: (await seatPriceTinybars(seat, tier)).toString(), asset: HBAR }),
+            maxTimeoutSeconds: 300,
+          },
+          ...(evmFacilitator
+            ? [
+                {
+                  scheme: "exact",
+                  network: SEPOLIA_X402,
+                  payTo: seatAccounts[seat]!.evm,
+                  price: { amount: seatPriceMusd(seat, tier).toString(), asset: SEPOLIA_MUSD, extra: { assetTransferMethod: "permit2" } },
+                  maxTimeoutSeconds: 300,
+                },
+              ]
+            : []),
+        ],
         description: `Moneta ${seat}: one opinion for one cycle (${tier} team)`,
         mimeType: "application/json",
       },
@@ -221,19 +237,25 @@ const teamRoutes = Object.fromEntries(
   ),
 );
 if (Object.keys(teamRoutes).length) {
-  const x402 = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register("hedera:*", new ExactHederaServer());
+  const x402 = new x402ResourceServer([new HTTPFacilitatorClient({ url: FACILITATOR_URL }), ...(evmFacilitator ? [evmFacilitator] : [])])
+    .register("hedera:*", new ExactHederaServer())
+    .register(SEPOLIA_X402, new ExactEvmServer());
   app.use("/team/*", paymentMiddleware(teamRoutes as Parameters<typeof paymentMiddleware>[0], x402));
 }
 app.get("/team", async (c) => {
   const usd = await hbarUsd();
   return c.json({
-    network: X402_NETWORK,
-    facilitator: FACILITATOR_URL,
+    networks: [
+      { network: X402_NETWORK, asset: "HBAR", facilitator: FACILITATOR_URL },
+      ...(evmFacilitator ? [{ network: SEPOLIA_X402, asset: SEPOLIA_MUSD, transfer: "permit2", facilitator: "moneta (in process)" }] : []),
+    ],
     hbarUsd: usd,
     seats: SEATS.map((seat) => ({
       seat,
-      payTo: seatAccounts[seat]?.accountId ?? null,
-      price: Object.fromEntries(TIERS.map((tier) => [tier, { usd: seatPriceUsd(seat, tier), hbar: seatPriceUsd(seat, tier) / usd }])),
+      payTo: { [X402_NETWORK]: seatAccounts[seat]?.accountId ?? null, [SEPOLIA_X402]: seatAccounts[seat]?.evm ?? null },
+      price: Object.fromEntries(
+        TIERS.map((tier) => [tier, { usd: seatPriceUsd(seat, tier), hbar: seatPriceUsd(seat, tier) / usd, musd: Number(seatPriceMusd(seat, tier)) / 1e6 }]),
+      ),
     })),
   });
 });

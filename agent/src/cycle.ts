@@ -10,6 +10,7 @@ import { receipt } from "./pricing.js";
 import { refillFromProfit, payForCycle, MIN_BUDGET_USD } from "./billing.js";
 import { takeSnapshot, readLedger, writeLedger } from "./snapshot.js";
 import { runCommittee } from "./committee.js";
+import { x402Label } from "./x402.js";
 import { guard } from "./guard.js";
 import { execute, type Execution } from "./execute.js";
 import { logToHcs, closeHcs } from "./hcs.js";
@@ -76,8 +77,8 @@ console.log("\nCycle receipt:");
 for (const l of bill.lines) console.log(`  ${l.seat.padEnd(13)} ${l.model.padEnd(18)} in ${String(l.inputTokens).padStart(6)}  out ${String(l.outputTokens).padStart(5)}${l.searches ? `  searches ${l.searches}` : ""}  ${l.costUsd.toFixed(4)} USD`);
 console.log(`  model cost ${bill.modelCostUsd.toFixed(4)} USD · charge ${bill.chargeUsd.toFixed(4)} USD`);
 if (c.purchases.length) {
-  console.log("  bought over x402 (HBAR on Hedera testnet, Blocky402):");
-  for (const b of c.purchases) console.log(`    ${b.seat.padEnd(13)} ${(Number(b.tinybars) / 1e8).toFixed(5)} HBAR to ${b.payTo}  ${b.url}`);
+  console.log(`  bought over x402 (${x402Label()}):`);
+  for (const b of c.purchases) console.log(`    ${b.seat.padEnd(13)} ${b.amount.toFixed(5)} ${b.unit} to ${b.payTo}  ${b.url}`);
 }
 console.log(payment.tx ? `  budget reimbursed the agent ${payment.paidUsd} USD of ${payment.owedUsd.toFixed(4)}: ${payment.tx}` : `  not reimbursed: ${payment.error ?? "empty budget"}`);
 if (payment.absorbedUsd > 0.0001) console.log(`  absorbed by the agent (above the owner's per-cycle cap or the budget): ${payment.absorbedUsd.toFixed(4)} USD`);
@@ -102,7 +103,7 @@ const entry = {
   usage: bill.lines.map((l) => ({ seat: l.seat, model: l.model, in: l.inputTokens, out: l.outputTokens, searches: l.searches })),
   costUsd: Math.round(bill.modelCostUsd * 1e4) / 1e4,
   chargeUsd: Math.round(bill.chargeUsd * 1e4) / 1e4,
-  x402: c.purchases.map((b) => ({ seat: b.seat, hbar: Number(b.tinybars) / 1e8, tx: b.tx })),
+  x402: c.purchases.map((b) => ({ seat: b.seat, amount: b.amount, unit: b.unit, tx: b.tx })),
   paid: { usd: payment.paidUsd, tx: payment.tx?.split("/").pop(), receiptHash: payment.receiptHash },
   refill: refill ? { usd: refill.usd, tx: refill.tx.split("/").pop() } : null,
 };

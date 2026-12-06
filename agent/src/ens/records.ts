@@ -11,7 +11,7 @@ import { vaultStateDir, env } from "../config.js";
 import { ALL_ADVISORS, type AdvisorRole, type Policy } from "../profile.js";
 import { PRICES, MARGIN, MEASURED_SEAT_USD, seatModel, type Seat } from "../pricing.js";
 import type { Team } from "../team.js";
-import { teamAccounts, X402_NETWORK } from "../x402.js";
+import { SEPOLIA_X402, teamAccounts, X402_NETWORK } from "../x402.js";
 import { abi, dns, interop, coinType, readDeployment, IDENTITY_REGISTRY, CHAIN_IDS, ROOT_NAME, ADVISORS_NAME, CYCLE_KEY, type Net } from "./ens.js";
 
 const NETS: Net[] = ["sepolia", "hedera-testnet"];
@@ -64,7 +64,7 @@ Investor agents that work for their owner inside limits set on-chain, advised by
 - Every investor agent is a subname of ${ROOT_NAME} and owns its own resolver.
 - The advisor team lives under ${ADVISORS_NAME}: ${SEATS.map(advisorName).join(", ")}.
 - Agents trade on a Uniswap v4 pool whose hook (MonetaHook) prices swaps by conduct: ERC-8004 identity, volume and committed liquidity lower the fee.
-- Every seat sells its opinion per call over x402, paid in HBAR on Hedera testnet into the seat's own account (the address its name resolves to). The vault's operating budget reimburses the agent after each cycle.
+- Every seat sells its opinion per call over x402 into the seat's own account (the address its name resolves to), on the buyer's network: HBAR on Hedera testnet, or Sepolia mUSD through a Permit2 signature that Moneta's facilitator relays. The vault's operating budget reimburses the agent after each cycle.
 - Code: ${REPO}`;
 }
 
@@ -136,8 +136,9 @@ export function rootCalls(): Hex[] {
 }
 
 export function advisorsCalls(): Hex[] {
-  const calls: Hex[] = [enc("setText", [dns(ADVISORS_NAME), "agent-context", `# Moneta advisors\n\nThe committee every Moneta investor agent can hire, each paid per opinion over x402 into its own Hedera account.\n\n${SEATS.map((s) => `- ${advisorName(s)}: ${ABOUT[s].does}`).join("\n")}`])];
-  // Each seat sells its opinions over x402 and is paid into its own Hedera account; its name resolves to that account.
+  const calls: Hex[] = [enc("setText", [dns(ADVISORS_NAME), "agent-context", `# Moneta advisors\n\nThe committee every Moneta investor agent can hire, each paid per opinion over x402 into its own account, in HBAR on Hedera or mUSD on Sepolia.\n\n${SEATS.map((s) => `- ${advisorName(s)}: ${ABOUT[s].does}`).join("\n")}`])];
+  // Each seat sells its opinions over x402 and is paid into its own account (one key: a Hedera account and the same EVM
+  // address on Sepolia); its name resolves to that address.
   const accounts = teamAccounts();
   const api = process.env.MONETA_API_URL?.replace(/\/$/, "");
   for (const seat of SEATS) {
@@ -146,7 +147,7 @@ export function advisorsCalls(): Hex[] {
     const acct = accounts[seat];
     if (acct) {
       calls.push(enc("setAddress", [n, coinType(CHAIN_IDS["hedera-testnet"]), acct.evm]), enc("setAddress", [n, 60n, acct.evm]));
-      calls.push(enc("setText", [n, "x402-pay-to", `${X402_NETWORK}:${acct.accountId}`]));
+      calls.push(enc("setText", [n, "x402-pay-to", `${X402_NETWORK}:${acct.accountId} ${SEPOLIA_X402}:${acct.evm}`]));
     }
     if (api) calls.push(enc("setText", [n, "agent-endpoint[x402]", `${api}/team/standard/${seat}`]));
   }

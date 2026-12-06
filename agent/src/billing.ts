@@ -49,7 +49,7 @@ export interface Payment {
 }
 
 export async function payForCycle(s: Snapshot, bill: ReturnType<typeof receipt>, purchases: Purchase[] = []): Promise<Payment> {
-  const x402 = purchases.map((p) => ({ seat: p.seat, payTo: p.payTo, tinybars: p.tinybars, tx: p.tx }));
+  const x402 = purchases.map((p) => ({ seat: p.seat, network: p.network, payTo: p.payTo, amount: p.atomic, unit: p.unit, tx: p.tx }));
   const receiptHash = keccak256(toHex(JSON.stringify({ lines: bill.lines, x402 })));
   const owedUsd = purchases.length ? purchases.reduce((sum, p) => sum + p.usd, 0) : bill.chargeUsd;
   // The owner capped what one cycle may cost; anything above the cap or the budget the agent absorbs.

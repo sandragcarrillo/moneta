@@ -103,13 +103,13 @@ export function Acta({ cycle, network, compact = false }: { cycle: Cycle; networ
 
       {cycle.x402?.length > 0 && (
         <div className="mx-5 mb-5 md:mx-6">
-          <p className="label">Bought per opinion over x402, in HBAR on Hedera</p>
+          <p className="label">Bought per opinion over x402, in {cycle.x402[0].unit === "HBAR" ? "HBAR on Hedera" : "mUSD on Sepolia"}</p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {cycle.x402.map((p) => (
               <li key={p.seat}>
                 <a href={p.url} target="_blank" rel="noreferrer" className="chip gap-1.5 hover:text-verdigris" title={`${usd(p.usd, 4)} USD`}>
                   <span className="capitalize">{p.seat}</span>
-                  <span className="num text-ink-3">{p.hbar < 0.1 ? p.hbar.toFixed(4) : p.hbar.toFixed(2)} HBAR</span>
+                  <span className="num text-ink-3">{p.amount < 0.001 ? p.amount.toFixed(6) : p.amount < 0.1 ? p.amount.toFixed(4) : p.amount.toFixed(2)} {p.unit}</span>
                   <ArrowUpRight size={11} aria-hidden />
                 </a>
               </li>
