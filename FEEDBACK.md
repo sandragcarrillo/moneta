@@ -1,12 +1,13 @@
 # Uniswap v4 feedback
 
-Notes from building Moneta on Uniswap v4 during ETHGlobal Agentic Markets (Dec 3 to 10, 2026). Moneta runs two v4 pools with one hook: one on Hedera testnet, where v4 has no official deployment and we deployed v4-core ourselves, and one on Ethereum Sepolia against the official PoolManager.
+Notes from building Moneta on Uniswap v4 during ETHGlobal Agentic Markets (Dec 3 to 6, 2026). Moneta runs two v4 pools with one hook: one on Hedera testnet, where v4 has no official deployment and we deployed v4-core ourselves, and one on Ethereum Sepolia against the official PoolManager.
 
 ## What we built on v4
 
 - **MonetaHook** prices each swap by the trader's conduct. `beforeSwap` returns a per-trader LP fee with `OVERRIDE_FEE_FLAG`: agents with an ERC-8004 identity pay less, and less again with volume and with full-range liquidity committed in the same pool. `afterSwap` records volume and enforces a per-agent price-impact limit.
 - **MonetaVault** holds the owner's funds and calls `PoolManager.unlock` itself, so the `sender` the hook sees is the vault that owns the agent's identity.
 - **MonetaFactory** creates a vault per owner, already wired to the pool and the hook, in one transaction.
+- **An open version of the hook** on Sepolia, with no owner: whoever configures a pool first becomes its admin. A wallet unrelated to Moneta opened its own mUSD/tpBTC pool on it with its own fee rules, and our deployer could not change them.
 
 ## What worked well
 

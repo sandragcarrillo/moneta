@@ -14,6 +14,7 @@ import { estimateMonth } from "./estimate.js";
 import { configFor, quote, validLabel, BUDGET_CAP_USD, MAX_CHARGE_PER_CYCLE_USD } from "./create.js";
 import { isLabelFree, freeLabel } from "./ens/name-agent.js";
 import { ROOT_NAME } from "./ens/ens.js";
+import { readStrategies, type Strategies, type StopKind } from "./strategy-state.js";
 
 /** JSON with bigints as decimal strings. */
 export const toJson = (x: unknown) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -28,17 +29,24 @@ async function liveVault(a: AgentRecord) {
   return v;
 }
 
+type PlanParams = { everyHours: number; installments: number } | null;
+type StopParams = { kind: StopKind; triggerPrice: number; sellPct: number } | null;
+
 export interface CycleSummary {
   at: string;
   action: string;
   amountUsd: number;
+  /** start_dca: the plan the Director asked for (before the code check). Absent in cycles from before strategies. */
+  plan: PlanParams;
+  /** set_stop / clear_stop: the order the Director asked for. */
+  stop: StopParams;
   outcome: string;
   detail: string | null;
   tx: string | null;
   reasoning: string | null;
   followed: string[];
   risk: { approve: boolean; reasoning: string } | null;
-  opinions: { role: string; action: string; amountUsd: number; confidence: number; reasoning: string }[];
+  opinions: { role: string; action: string; amountUsd: number; plan: PlanParams; stop: StopParams; confidence: number; reasoning: string }[];
   chargeUsd: number;
   /** Opinions bought over x402 this cycle: HBAR on Hedera testnet or mUSD on Sepolia, on the agent's network. */
   x402: { seat: string; amount: number; unit: string; usd: number; url: string }[];
@@ -52,6 +60,10 @@ export interface CycleSummary {
   guardNotes: string[];
   ens: string | null;
   portfolioUsd: number | null;
+  /** What the owner asked, when the owner started this cycle. */
+  ownerAsk: string | null;
+  /** A queued trade's id in the vault, for the owner's approval. */
+  pendingId: number | null;
 }
 
 function summarize(j: any, number: number): CycleSummary {
@@ -60,6 +72,8 @@ function summarize(j: any, number: number): CycleSummary {
     at: j.snapshot?.at,
     action: d?.action ?? "none",
     amountUsd: d?.amountUsd ?? 0,
+    plan: d?.plan ?? null,
+    stop: d?.stop ?? null,
     outcome: j.outcome?.status ?? "unknown",
     detail: j.outcome?.detail ?? null,
     tx: j.outcome?.tx ?? null,
@@ -68,7 +82,7 @@ function summarize(j: any, number: number): CycleSummary {
     risk: j.committee?.review ?? null,
     opinions: (j.committee?.opinions ?? [])
       .filter((o: any) => o.opinion)
-      .map((o: any) => ({ role: o.role, action: o.opinion.action, amountUsd: o.opinion.amountUsd, confidence: o.opinion.confidence, reasoning: o.opinion.reasoning })),
+      .map((o: any) => ({ role: o.role, action: o.opinion.action, amountUsd: o.opinion.amountUsd, plan: o.opinion.plan ?? null, stop: o.opinion.stop ?? null, confidence: o.opinion.confidence, reasoning: o.opinion.reasoning })),
     chargeUsd: j.payment?.owedUsd ?? j.bill?.chargeUsd ?? 0,
     x402: (j.committee?.purchases ?? []).map((p: any) => ({
       seat: p.seat,
@@ -85,6 +99,8 @@ function summarize(j: any, number: number): CycleSummary {
     guardNotes: j.outcome?.guardNotes ?? [],
     ens: j.ens ?? null,
     portfolioUsd: j.snapshot?.portfolio?.totalUsd ?? null,
+    ownerAsk: j.ownerAsk?.text ?? null,
+    pendingId: j.outcome?.pendingId ?? null,
   };
 }
 
@@ -97,6 +113,18 @@ export function cyclesOf(a: AgentRecord, limit = 10): CycleSummary[] {
     .reverse()
     .slice(0, limit)
     .map(({ f, n }) => summarize(JSON.parse(readFileSync(path.join(dir, f), "utf8")), n));
+}
+
+/** One cycle file of an agent, numbered like the list. */
+export function cycleFromFile(a: AgentRecord, file: string): CycleSummary {
+  const dir = path.join(stateDirOf(a), "cycles");
+  const n = readdirSync(dir).sort().indexOf(path.basename(file)) + 1;
+  return summarize(JSON.parse(readFileSync(file, "utf8")), n || 1);
+}
+
+export function strategiesOf(a: AgentRecord): Strategies {
+  const s = readStrategies(stateDirOf(a));
+  return { ...s, log: s.log.slice(-20).reverse() };
 }
 
 function links(a: AgentRecord) {
@@ -129,6 +157,8 @@ export async function agentView(a: AgentRecord, opts: { cycles?: number } = {}) 
     team: policy || team ? { advisors: team?.advisors ?? policy?.advisors ?? [], tier: team?.tier ?? "standard", pace: team?.pace ?? "normal", paceLabel: PACES[(team?.pace ?? "normal") as Pace].label } : null,
     live: vault,
     lastCycle: cycles[0] ?? null,
+    /** Standing DCA plan and stop orders, plus the last runs code made for them. */
+    strategies: strategiesOf(a),
     cycles: opts.cycles ? cycles : undefined,
     links: links(a),
   };

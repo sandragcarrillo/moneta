@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "@phosphor-icons/react";
 import { api, isLive, type Agent } from "@/lib/api";
 import { usd, ago, pct } from "@/lib/content";
-import { Acta, ActaSkeleton, ActionTag } from "./acta";
+import { Acta, ActaSkeleton } from "./acta";
 import { Seal } from "./seal";
 
 export function useAgents(owner?: string) {
@@ -30,13 +30,7 @@ export function Offline() {
 }
 
 export function NetworkChip({ label }: { label: string }) {
-  const hedera = /hedera/i.test(label);
-  return (
-    <span className="chip">
-      <span className={`size-1.5 rounded-full ${hedera ? "bg-bronze" : "bg-verdigris"}`} aria-hidden />
-      {label}
-    </span>
-  );
+  return <span className="text-[13px] text-ink-3">{label}</span>;
 }
 
 /** Share of the vault in the asset, against the profile's band. */
@@ -55,6 +49,24 @@ export function Allocation({ a, className = "" }: { a: Agent; className?: string
     </span>
   );
 }
+
+/** The last decision in plain words: "Bought 130 USD of ETH", "Held". */
+function lastDecision(a: Agent) {
+  const c = a.lastCycle!;
+  const amt = c.amountUsd > 0 ? ` ${usd(c.amountUsd, 0)} USD` : "";
+  if (c.action === "buy") return { text: `Bought${amt} of ${a.asset}`, tone: "text-verdigris" };
+  if (c.action === "sell") return { text: `Sold${amt} of ${a.asset}`, tone: "text-rust" };
+  if (c.action === "add_liquidity") return { text: `Moved${amt} to the pool`, tone: "text-ink" };
+  if (c.action === "remove_liquidity") return { text: `Pulled${amt} from the pool`, tone: "text-ink" };
+  if (c.action === "start_dca") return { text: `Started buying in installments${amt ? ` of${amt}` : ""}`, tone: "text-verdigris" };
+  if (c.action === "stop_dca") return { text: "Stopped its DCA plan", tone: "text-ink" };
+  if (c.action === "set_stop") return { text: c.stop?.kind === "take_profit" ? "Set a take profit" : "Set a stop loss", tone: "text-ink" };
+  if (c.action === "clear_stop") return { text: "Cleared a stop order", tone: "text-ink" };
+  return { text: "Held", tone: "text-ink-2" };
+}
+
+/** Newest decision first; agents that never met their committee go last. */
+const byLastCycle = (x: Agent, y: Agent) => (y.lastCycle ? +new Date(y.lastCycle.at) : 0) - (x.lastCycle ? +new Date(x.lastCycle.at) : 0);
 
 export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; empty?: React.ReactNode }) {
   if (!agents)
@@ -81,7 +93,7 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
         <span />
       </div>
       <ul>
-        {agents.map((a, i) => (
+        {[...agents].sort(byLastCycle).map((a, i) => (
           <li key={`${a.network}:${a.vault}`} className="rise border-t rule first:border-t-0" style={{ ["--i" as string]: i }}>
             <Link
               href={`/agents/${a.name ?? a.vault}`}
@@ -98,7 +110,7 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
                 {a.profile ?? "unknown"}
                 {a.team && (
                   <span className="label block normal-case">
-                    {a.team.advisors.length} advisors · {a.team.tier}
+                    {a.team.advisors.length} advisors · {a.team.tier === "pro" ? "Pro" : "Standard"}
                   </span>
                 )}
               </span>
@@ -112,14 +124,17 @@ export function AgentTable({ agents, empty }: { agents: Agent[] | undefined; emp
               <span className="text-[14px]">
                 {a.lastCycle ? (
                   <>
-                    <ActionTag action={a.lastCycle.action} amountUsd={a.lastCycle.amountUsd} />
+                    <span className={`font-medium ${lastDecision(a).tone}`}>{lastDecision(a).text}</span>
                     <span className="label block">{ago(a.lastCycle.at)}</span>
                   </>
                 ) : (
                   <span className="text-ink-3">not yet</span>
                 )}
               </span>
-              <span className="num text-right text-ink-2">{isLive(a.live) ? `${usd(a.live.budget.usd)}` : "–"}</span>
+              <span className="num text-right text-ink-2">
+                {isLive(a.live) ? usd(a.live.budget.usd) : "–"}
+                {isLive(a.live) && <span className="label block lg:hidden">budget left</span>}
+              </span>
               <ArrowRight size={16} className="hidden text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-ink lg:block" aria-hidden />
             </Link>
           </li>
@@ -163,7 +178,7 @@ export function Figures() {
 /** Each running agent's allocation band, straight from its vault. */
 export function Bands() {
   const { data } = useAgents();
-  const rows = data?.filter((a) => a.policy) ?? [];
+  const rows = (data?.filter((a) => a.policy) ?? []).sort(byLastCycle);
   if (!data)
     return (
       <div className="space-y-4">
@@ -209,7 +224,7 @@ export function LastBill() {
               <>
                 {" "}
                 <a href={c.x402?.[0]?.url ?? c.paidTx!} target="_blank" rel="noreferrer" className="btn-line">
-                  {c.x402?.length ? "A payment on HashScan" : "Payment on chain"}
+                  {c.x402?.length ? (c.x402[0].unit === "HBAR" ? "A payment on HashScan" : "A payment on Etherscan") : "Payment on chain"}
                 </a>
               </>
             )}

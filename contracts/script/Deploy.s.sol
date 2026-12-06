@@ -101,9 +101,9 @@ contract Deploy is Script {
         vm.startBroadcast(pk);
         Net memory n = _network();
 
-        bytes memory args = abi.encode(n.manager, IDENTITY_REGISTRY, me);
+        bytes memory args = abi.encode(n.manager, IDENTITY_REGISTRY);
         (address hookAddr, bytes32 salt) = HookMiner.find(CREATE2_FACTORY, flags, type(MonetaHook).creationCode, args);
-        MonetaHook hook = new MonetaHook{salt: salt}(n.manager, IERC721(IDENTITY_REGISTRY), me);
+        MonetaHook hook = new MonetaHook{salt: salt}(n.manager, IERC721(IDENTITY_REGISTRY));
         require(address(hook) == hookAddr, "hook address mismatch");
 
         bool musdIs0 = address(n.musd) < address(n.asset);

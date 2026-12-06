@@ -4,10 +4,33 @@ import { useRouter } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useBalance, useConnect, useConnection, useConnectors } from "wagmi";
 import { parseEventLogs } from "viem";
-import { ArrowLeft, ArrowRight, Check, CircleNotch, KeyReturn } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowsLeftRight,
+  CalendarBlank,
+  Check,
+  CircleNotch,
+  Coins,
+  Hexagon,
+  Compass,
+  Crosshair,
+  KeyReturn,
+  Newspaper,
+  Plant,
+  ShieldCheck,
+  ShieldWarning,
+  Swap,
+  TrendUp,
+  Wallet,
+  Waves,
+  type Icon,
+} from "@phosphor-icons/react";
 import { api, type AdvisorRole, type Answers, type Estimate, type Network, type Pace, type Prepared, type Tier } from "@/lib/api";
 import { CHAIN_ID, NETWORK_INFO, erc20Abi, factoryAbi } from "@/lib/chain";
 import { read, reason, send } from "@/lib/tx";
+import { short } from "@/lib/content";
+import { readWalletHistory, type Experience, type WalletHistory } from "@/lib/wallet-history";
 import { ADV, ASSETS, QUESTIONS, TEAMS, TEAM_FOR, advisorEns, avatarStyle, band, cap, cents, money, type Team, type TeamId } from "./data";
 
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{1,30})[a-z0-9]$/;
@@ -28,7 +51,8 @@ function useDebounced<T>(value: T, ms = 350) {
 }
 
 export function Setup() {
-  const [view, setView] = useState<"profile" | "team">("profile");
+  const [view, setView] = useState<"wallet" | "profile" | "team">("wallet");
+  const [wallet, setWallet] = useState<WalletHistory | null>(null);
   const [answers, setAnswers] = useState<Partial<Answers>>({});
   const [assetId, setAssetId] = useState<string | null>(null);
   const [q, setQ] = useState(0);
@@ -52,7 +76,7 @@ export function Setup() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const stepN = view === "profile" ? 1 : 2;
+  const stepN = view === "team" ? 2 : 1;
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -63,11 +87,21 @@ export function Setup() {
           <span>Next: {stepN === 1 ? "Team" : "Live"}</span>
         </div>
         <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={3} aria-valuenow={stepN} className="h-1.5 rounded-full bg-mx-line">
-          <div className="h-1.5 rounded-full bg-mx-lime transition-[width] duration-300" style={{ width: stepN === 1 ? "33%" : "66%" }} />
+          <div className="h-1.5 rounded-full bg-mx-lime transition-[width] duration-300" style={{ width: view === "wallet" ? "12%" : stepN === 1 ? "33%" : "66%" }} />
         </div>
       </div>
 
-      {view === "profile" ? (
+      {view === "wallet" ? (
+        <WalletStart
+          onContinue={(h) => {
+            setWallet(h);
+            // The wallet's history suggests the experience answer; the owner can change it at its question.
+            if (h) setAnswers((x) => ({ ...x, experience: h.experience }));
+            setView("profile");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      ) : view === "profile" ? (
         <div className="flex flex-wrap items-start gap-6">
           <Questions
             answers={answers}
@@ -82,6 +116,7 @@ export function Setup() {
             dir={dir}
             ready={ready}
             onDone={goTeam}
+            wallet={wallet}
           />
           <ProfileCard policy={policy ?? null} missing={QUESTIONS.length - answered + (asset ? 0 : 1)} asset={asset} ready={ready} onNext={goTeam} />
         </div>
@@ -125,6 +160,7 @@ function Questions(p: {
   dir: 1 | -1;
   ready: boolean;
   onDone: () => void;
+  wallet: WalletHistory | null;
 }) {
   const { q, setQ } = p;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -189,6 +225,13 @@ function Questions(p: {
       <div>
         <h1 className="text-[34px] font-medium leading-tight tracking-[-0.02em]">Your investor profile</h1>
         <p className="mt-2 text-[15px] text-mx-muted">Five questions and the asset you want. Code turns them into limits, no AI involved.</p>
+        {p.wallet && (
+          <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mx-soft">
+            <span className="size-2 rounded-full bg-mx-lime" aria-hidden />
+            Read from <span className="mx-mono">{p.wallet.ens ?? short(p.wallet.address)}</span>
+            <span className="text-mx-muted">· {historyLine(p.wallet)}</span>
+          </p>
+        )}
       </div>
 
       <ol className="flex flex-wrap gap-1.5" aria-label="Questions">
@@ -261,6 +304,24 @@ function Questions(p: {
               })}
         </div>
 
+        {!isAsset && question.key === "experience" && p.wallet && (
+          <div className="mx-well mt-4 flex max-w-[440px] items-start gap-2.5 text-[13px] leading-normal">
+            <Wallet size={18} weight="duotone" className="mt-px shrink-0 text-mx-lime" aria-hidden />
+            <p className="text-mx-soft">
+              {value === p.wallet.experience ? (
+                <>
+                  Suggested from your wallet: <b className="font-semibold text-mx-text">{expLabel(p.wallet.experience)}</b>. {p.wallet.why} Pick another answer if
+                  it does not fit.
+                </>
+              ) : (
+                <>
+                  Your wallet suggested <b className="font-semibold text-mx-text">{expLabel(p.wallet.experience)}</b>. Your answer wins.
+                </>
+              )}
+            </p>
+          </div>
+        )}
+
         <div className="mt-auto flex flex-wrap items-center gap-3 pt-8">
           <button type="button" className="mx-btn mx-ghost" onClick={() => setQ(q - 1)} disabled={q === 0}>
             <ArrowLeft size={16} aria-hidden /> Back
@@ -278,6 +339,173 @@ function Questions(p: {
             press <b className="font-semibold text-mx-soft">Enter</b> <KeyReturn size={14} aria-hidden />
           </span>
         </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- start: the wallet first
+
+const EXP_LABEL: Record<Experience, string> = { none: "None", some: "Some", a_lot: "Experienced" };
+const expLabel = (e: Experience) => EXP_LABEL[e];
+const monthYear = (d: Date) => d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+
+function since(d: Date) {
+  const days = (Date.now() - d.getTime()) / 86_400_000;
+  if (days < 45) return "this month";
+  if (days < 365) return `${Math.round(days / 30)} months ago`;
+  const y = Math.floor(days / 365.25);
+  return `${y} year${y === 1 ? "" : "s"} ago`;
+}
+
+/** "since Mar 2019 · 1,284 transactions · used Uniswap" */
+function historyLine(h: WalletHistory) {
+  if (!h.transactions) return "no history on Ethereum or Hedera yet";
+  const where = h.chains.map((c) => c.network).join(" and ");
+  return [h.firstTxAt && `since ${monthYear(h.firstTxAt)}`, `${plural(h.transactions, "transaction")} on ${where}`, h.defi.length ? `used ${h.defi[0]}` : null].filter(Boolean).join(" · ");
+}
+
+function WalletStart({ onContinue }: { onContinue: (h: WalletHistory | null) => void }) {
+  const { address, isConnected } = useConnection();
+  const connectors = useConnectors();
+  const connect = useConnect();
+  const wallet = connectors[0];
+  const { data: h, isPending, isError, refetch } = useQuery({
+    queryKey: ["wallet-history", address],
+    queryFn: () => readWalletHistory(address!),
+    enabled: !!address,
+    staleTime: 600_000,
+    retry: 1,
+  });
+
+  const facts: { icon: Icon; text: string }[] = h
+    ? h.transactions
+      ? [
+          { icon: CalendarBlank, text: h.firstTxAt ? `First transaction in ${monthYear(h.firstTxAt)}, ${since(h.firstTxAt)}` : "First transaction date unknown" },
+          ...h.chains.map((c) => ({
+            icon: c.network === "Hedera" ? Hexagon : ArrowsLeftRight,
+            text: `${c.more ? `${c.transactions}+ transactions` : plural(c.transactions, "transaction")} on ${c.network}, ${c.balance.toLocaleString("en-US", { maximumFractionDigits: 3 })} ${c.coin}${c.hasTokens ? " and other tokens" : ""}`,
+          })),
+          { icon: Swap, text: h.defi.length ? `Has used ${h.defi.join(", ")}` : "No trading or lending in its recent transactions" },
+        ]
+      : [{ icon: ArrowsLeftRight, text: "No transactions on Ethereum or Hedera yet. That is fine: the questions cover the rest." }]
+    : [];
+
+  const connected = isConnected && !!address;
+  const preview: { icon: Icon; text: string }[] = [
+    { icon: CalendarBlank, text: "When the wallet made its first transaction" },
+    { icon: ArrowsLeftRight, text: "How many transactions it has on Ethereum and Hedera" },
+    { icon: Coins, text: "Its ETH and HBAR, and whether it holds other tokens" },
+    { icon: Swap, text: "Which apps it used: Uniswap, Aave, Curve, Lido" },
+  ];
+  const next = [
+    { n: 1, title: "Profile", text: "Five questions set your limits in code." },
+    { n: 2, title: "Team", text: "Pick advisors and see what a month costs." },
+    { n: 3, title: "Deposit", text: "One transaction creates your vault and its name." },
+  ];
+
+  return (
+    <section className="mx-card mx-enter grid gap-8 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:gap-10 md:p-9">
+      <div className="flex flex-col gap-6">
+        <div>
+          <h1 className="text-[34px] font-medium leading-tight tracking-[-0.02em]">Start with your wallet</h1>
+          <p className="mt-2 max-w-[52ch] text-[15px] text-mx-muted">
+            Connect the wallet you invest from. Moneta reads its public history on Ethereum and Hedera to suggest how experienced you are. Nothing is signed and nothing moves.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {connected ? (
+            <button type="button" className="mx-btn" onClick={() => onContinue(h ?? null)} disabled={isPending}>
+              Continue to the questions <ArrowRight size={16} aria-hidden />
+            </button>
+          ) : (
+            <button type="button" className="mx-btn" onClick={() => wallet && connect.mutate({ connector: wallet })} disabled={!wallet || connect.isPending}>
+              <Wallet size={16} weight="bold" aria-hidden /> {connect.isPending ? "Connecting" : wallet ? "Connect wallet" : "No wallet found"}
+            </button>
+          )}
+          <button type="button" className="mx-btn mx-ghost" onClick={() => onContinue(null)}>
+            Skip, answer myself
+          </button>
+          {connect.error && (
+            <p className="w-full text-[13px] text-mx-bad">
+              {/provider not found/i.test(connect.error.message) ? "No browser wallet found. Install one, or skip and answer the questions yourself." : reason(connect.error)}
+            </p>
+          )}
+        </div>
+
+        <ol className="mt-auto grid gap-3 border-t border-mx-line pt-5 sm:grid-cols-3">
+          {next.map((x) => (
+            <li key={x.n} className="flex flex-col gap-1">
+              <span className="flex items-center gap-2 text-[13.5px] font-semibold text-mx-text">
+                <span className="mx-mono grid size-5 place-items-center rounded-md border border-mx-edge text-[11px] text-mx-muted">{x.n}</span>
+                {x.title}
+              </span>
+              <span className="text-[12.5px] leading-[1.45] text-mx-muted">{x.text}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="mx-well flex flex-col gap-4 self-start" aria-live="polite">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-[15px] font-semibold">{connected ? "What we read from your wallet" : "What Moneta reads"}</p>
+          <span className="mx-mono text-[12.5px] text-mx-muted">{connected ? (h?.ens ?? short(address)) : "Read only"}</span>
+        </div>
+
+        {!connected ? (
+          <>
+            <ul className="flex flex-col gap-3">
+              {preview.map((f) => (
+                <li key={f.text} className="flex items-center gap-3 text-[14px] text-mx-soft">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mx-line/60 text-mx-muted">
+                    <f.icon size={17} weight="duotone" aria-hidden />
+                  </span>
+                  {f.text}
+                </li>
+              ))}
+            </ul>
+            <p className="border-t border-mx-line pt-3.5 text-[12.5px] leading-[1.5] text-mx-muted">
+              Public data from Blockscout and the Hedera mirror node. It only suggests your answer to the experience question; you can change it.
+            </p>
+          </>
+        ) : isPending ? (
+          <ul className="flex flex-col gap-3" aria-label="Reading your wallet">
+            {[68, 52, 60, 44].map((w) => (
+              <li key={w} className="flex items-center gap-3">
+                <span className="mx-skel size-8 rounded-lg" />
+                <span className="mx-skel h-3.5 rounded" style={{ width: `${w}%` }} />
+              </li>
+            ))}
+          </ul>
+        ) : isError || !h ? (
+          <p className="text-[13.5px] text-mx-soft">
+            We could not read this wallet right now. You can try again or answer the questions yourself.{" "}
+            <button type="button" className="mx-link font-semibold" onClick={() => refetch()}>
+              Try again
+            </button>
+          </p>
+        ) : (
+          <>
+            <ul className="flex flex-col gap-3">
+              {facts.map((f) => (
+                <li key={f.text} className="flex items-center gap-3 text-[14px] text-mx-soft">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-mx-line/60 text-mx-lime">
+                    <f.icon size={17} weight="duotone" aria-hidden />
+                  </span>
+                  {f.text}
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-start gap-3 border-t border-mx-line pt-4">
+              <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-mx-lime" aria-hidden />
+              <p className="text-[14px] leading-normal text-mx-soft">
+                We suggest <b className="font-semibold text-mx-text">{expLabel(h.experience)}</b> for crypto experience. {h.why} You can change it at question 3.
+              </p>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );
@@ -471,10 +699,28 @@ function Price({ e, big = false }: { e: Estimate | undefined; big?: boolean }) {
   );
 }
 
+/** What each seat looks at, as a glyph: Steady guards, Trend reads direction, Opportunities aims, Yield grows, News reads, Flows watches the chain. */
+const ICON: Record<string, Icon> = {
+  steady: ShieldCheck,
+  trend: TrendUp,
+  opportunities: Crosshair,
+  yield: Plant,
+  news: Newspaper,
+  flows: Waves,
+  director: Compass,
+  risk: ShieldWarning,
+};
+
 export function Avatar({ role, size = 38 }: { role: string; size?: number }) {
+  const Glyph = ICON[role];
+  const style = avatarStyle(role, size);
   return (
-    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full font-bold" style={avatarStyle(role, size)}>
-      {(ADV[role as AdvisorRole]?.name ?? role).slice(0, 2)}
+    <span
+      aria-hidden
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold"
+      style={{ ...style, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${style.color} 22%, transparent)` }}
+    >
+      {Glyph ? <Glyph size={Math.round(size * 0.52)} weight="duotone" /> : (ADV[role as AdvisorRole]?.name ?? role).slice(0, 2)}
     </span>
   );
 }

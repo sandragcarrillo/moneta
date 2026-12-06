@@ -10,6 +10,12 @@ const TINTS: Record<AdvisorRole, [string, string]> = {
   flows: ["#22332A", "#B7E4A8"],
 };
 
+/** The two seats that are not advisors: the Director decides, Risk can veto. */
+const SEAT_TINTS: Record<string, [string, string]> = {
+  director: ["#2E2B1E", "#EDE3B5"],
+  risk: ["#3A1D1D", "#F5A8A0"],
+};
+
 export const ADV: Record<AdvisorRole, { name: string; what: string }> = {
   steady: { name: "Steady", what: "Protects capital and the cash buffer" },
   trend: { name: "Trend", what: "Price trend from 1 hour to 7 days" },
@@ -22,7 +28,7 @@ export const ADV: Record<AdvisorRole, { name: string; what: string }> = {
 export const advisorEns = (role: string) => `${role}.advisors.moneta.eth`;
 
 export function avatarStyle(role: string, size = 38) {
-  const [bg, fg] = TINTS[role as AdvisorRole] ?? ["#262A31", "#C9CDD2"];
+  const [bg, fg] = TINTS[role as AdvisorRole] ?? SEAT_TINTS[role] ?? ["#262A31", "#C9CDD2"];
   return { width: size, height: size, background: bg, color: fg, fontSize: size > 32 ? 13 : 11 } as const;
 }
 
@@ -121,10 +127,11 @@ export const cents = (usd: number) => {
 };
 
 export type Tone = "ok" | "warn" | "bad" | "mute";
+/** Status words in a tone color: plain text, never a filled pill. */
 const PILL: Record<Tone, string> = {
-  ok: "bg-mx-lime text-mx-bg",
-  warn: "bg-mx-warn text-mx-bg",
-  bad: "bg-mx-bad text-mx-bg",
-  mute: "bg-mx-edge text-mx-text",
+  ok: "text-mx-lime",
+  warn: "text-mx-warn",
+  bad: "text-mx-bad",
+  mute: "text-mx-muted",
 };
-export const pillClass = (t: Tone) => `${PILL[t]} shrink-0 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-semibold`;
+export const pillClass = (t: Tone) => `${PILL[t]} shrink-0 whitespace-nowrap text-[12.5px] font-medium`;

@@ -99,6 +99,9 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 /** 0 to 100. Trades score by direction (5% the right way is 100, the wrong way 0); a hold is a neutral 50. */
 export function scoreMove(action: string, movePct: number): number {
   const move = Math.abs(movePct);
+  // A buying plan is a bet the price goes up, a stop order (either kind) one that selling is right; cancelling is neutral.
+  if (action === "start_dca") return scoreMove("buy", movePct);
+  if (action === "set_stop") return scoreMove("sell", movePct);
   if (action === "buy") return Math.round(50 + clamp(movePct * 10, -50, 50));
   if (action === "sell") return Math.round(50 - clamp(movePct * 10, -50, 50));
   if (action === "add_liquidity") return Math.round(60 - clamp(move * 6, 0, 50)); // fees beat impermanent loss when the price stays put
@@ -106,7 +109,9 @@ export function scoreMove(action: string, movePct: number): number {
   return 50;
 }
 
-const KNOWN = new Set(["buy", "sell", "add_liquidity", "remove_liquidity", "hold"]);
+const KNOWN = new Set(["buy", "sell", "add_liquidity", "remove_liquidity", "start_dca", "stop_dca", "set_stop", "clear_stop", "hold"]);
+/** Calls that take no side: they count as staying out, like a hold. */
+const NEUTRAL = new Set(["hold", "stop_dca", "clear_stop"]);
 /** The first prototype named trades buy_hbar and sell_hbar; anything else unknown is not marked. */
 const normalize = (a: string) => a.replace(/_(hbar|eth)$/, "");
 
@@ -115,7 +120,7 @@ const normalize = (a: string) => a.replace(/_(hbar|eth)$/, "");
  * that only says hold), below 0 its trades lost, above 0 they made money. Same window and arithmetic as the fire rule.
  */
 export function breakdown(marks: Mark[]) {
-  const trades = marks.filter((m) => normalize(m.action) !== "hold");
+  const trades = marks.filter((m) => !NEUTRAL.has(normalize(m.action)));
   const avg = marks.length ? marks.reduce((a, m) => a + m.score, 0) / marks.length : null;
   return {
     calls: marks.length,

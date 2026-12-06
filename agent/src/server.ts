@@ -2,10 +2,16 @@
 //   Runner: every MONETA_INTERVAL_MIN minutes, finds new vaults (factory events), names them in ENS and runs one tick
 //           per vault. Everything that writes to chain goes through one queue, released between vaults, so a new
 //           agent never waits for a whole round.
-//   API:    /api/... (read-only, plus /api/agents/sync after a createVault)
-//   MCP:    /mcp (Streamable HTTP, stateless)
+//   API:    /api/... (read-only, plus /api/agents/sync after a createVault, and the owner's signed requests:
+//           instruct the committee, create an MCP key)
+//   MCP:    /mcp (Streamable HTTP, stateless). An owner key (Authorization: Bearer) unlocks instruct_committee.
 // Usage: npm run server   (MONETA_RUNNER=off serves without running agents)
 import { spawn } from "node:child_process";
+import { readFileSync, existsSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import os from "node:os";
+import path from "node:path";
+import type { Hex } from "viem";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
@@ -15,7 +21,11 @@ import { z } from "zod";
 import { AGENT_DIR, type Network } from "./config.js";
 import { NETWORKS } from "./nets.js";
 import { listAgents, policyOf, sync, type AgentRecord } from "./agents.js";
-import { agentByName, listAgentViews, prepareCreate, nameCheck, profileFor, toJson, cyclesOf, ADVISORS, type CreateRequest } from "./api.js";
+import { agentByName, listAgentViews, prepareCreate, nameCheck, profileFor, toJson, cyclesOf, cycleFromFile, ADVISORS, type CreateRequest } from "./api.js";
+import {
+  bearer, checkOwnerSignature, createKey, keyFor, ownerOf, parseInstruction, parseKeyMessage, prepareOwnerAction, touchKey, oneLine,
+  MAX_INSTRUCTION, OWNER_ACTIONS, type OwnerAction,
+} from "./owner.js";
 import { estimateMonth } from "./estimate.js";
 import { restoreSeed } from "./seed.js";
 import { PACES } from "./triggers.js";
@@ -28,7 +38,7 @@ import { ExactHederaScheme as ExactHederaServer } from "@x402/hedera/exact/serve
 import { answerSeat, type SeatRequest } from "./committee.js";
 import { ExactEvmScheme as ExactEvmServer } from "@x402/evm/exact/server";
 import { readReputation, standing, breakdown, judged, MARKED, HORIZON_H, FIRE_BELOW, FIRE_WINDOW, REPUTATION_REGISTRY } from "./reputation.js";
-import { ADVISORS_NAME } from "./ens/ens.js";
+import { ADVISORS_NAME, ROOT_NAME } from "./ens/ens.js";
 import { FACILITATOR_URL, HBAR, SEATS, SEPOLIA_MUSD, SEPOLIA_X402, TIERS, X402_NETWORK, hbarUsd, seatPriceMusd, seatPriceTinybars, seatPriceUsd, sepoliaFacilitator, teamAccounts } from "./x402.js";
 
 restoreSeed();
@@ -43,13 +53,30 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function tickAgent(a: AgentRecord): Promise<number> {
-  const env: NodeJS.ProcessEnv = { ...process.env, MONETA_NETWORK: a.network };
+/** The env a child process needs to act as one agent (the first agent keeps the network's defaults). */
+function agentEnv(a: AgentRecord, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, MONETA_NETWORK: a.network, ...extra };
   if (!a.first) Object.assign(env, { MONETA_VAULT: a.vault, MONETA_AGENT_ID: String(a.agentId), MONETA_ENS_NAME: a.name ?? "" });
+  return env;
+}
+
+/** Runs a script as one agent. Output goes to the server log; the last lines are kept to explain a failure. */
+function runAs(a: AgentRecord, script: string, args: string[] = [], extra: Record<string, string> = {}): Promise<{ code: number; tail: string }> {
   return new Promise((resolve) => {
-    const p = spawn("npx", ["tsx", "src/agent.ts", "--once"], { cwd: AGENT_DIR, env, stdio: "inherit" });
-    p.on("close", (code) => resolve(code ?? 1));
+    const p = spawn("npx", ["tsx", script, ...args], { cwd: AGENT_DIR, env: agentEnv(a, extra), stdio: ["ignore", "pipe", "pipe"] });
+    let tail = "";
+    const keep = (chunk: Buffer, out: NodeJS.WriteStream) => {
+      out.write(chunk);
+      tail = (tail + chunk.toString()).slice(-4000);
+    };
+    p.stdout.on("data", (c: Buffer) => keep(c, process.stdout));
+    p.stderr.on("data", (c: Buffer) => keep(c, process.stderr));
+    p.on("close", (code) => resolve({ code: code ?? 1, tail }));
   });
+}
+
+function tickAgent(a: AgentRecord): Promise<number> {
+  return runAs(a, "src/agent.ts", ["--once"]).then((r) => r.code);
 }
 
 let syncing: Promise<AgentRecord[]> | null = null;
@@ -75,6 +102,110 @@ async function runRound() {
   }
 }
 
+// ---------------------------------------------------------------- talking to the committee
+/** Agents matching an ENS name, label or vault, optionally on one network. */
+function matchAgents(q: string, network?: string) {
+  const n = q.toLowerCase().trim();
+  const label = n.replace(new RegExp(`\\.${ROOT_NAME.replace(".", "\\.")}$`), "");
+  return listAgents().filter(
+    (a) => (a.name === n || a.name === `${label}.${ROOT_NAME}` || a.label === label || a.vault.toLowerCase() === n) && (!network || a.network === network),
+  );
+}
+function oneAgent(q: string, network?: string): AgentRecord {
+  const found = matchAgents(q, network);
+  if (!found.length) throw new Error(`No agent called ${q}${network ? ` on ${network}` : ""}`);
+  if (found.length > 1) throw new Error(`${q} runs on ${found.map((a) => a.network).join(" and ")}: say which network`);
+  if (!policyOf(found[0])) throw new Error(`${q} has no profile yet, so it has no committee`);
+  return found[0];
+}
+
+const tmpFile = () => path.join(os.tmpdir(), `moneta-${randomUUID()}.json`);
+function takeResult<T>(file: string): T | null {
+  if (!existsSync(file)) return null;
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as T;
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
+const lastLines = (tail: string) => tail.trim().split("\n").slice(-6).join("\n");
+
+// Owner instructions: one at a time per agent, a few per hour. Each one is a full cycle paid from the agent's budget.
+const INSTRUCT_PER_HOUR = 6;
+const instructing = new Set<string>();
+const instructed = new Map<string, number[]>();
+const agentKey = (a: AgentRecord) => `${a.network}:${a.vault.toLowerCase()}`;
+const lastHour = (xs: number[] = []) => xs.filter((t) => Date.now() - t < 3_600_000);
+
+/** The owner's instruction as a forced committee cycle, through the chain queue like any tick. */
+async function instructAgent(a: AgentRecord, instruction: string) {
+  const k = agentKey(a);
+  if (instructing.has(k)) throw new Error("The committee is already working on an instruction for this agent; wait for it to finish");
+  const recent = lastHour(instructed.get(k));
+  if (recent.length >= INSTRUCT_PER_HOUR) throw new Error(`At most ${INSTRUCT_PER_HOUR} instructions an hour per agent; try again later`);
+  instructed.set(k, [...recent, Date.now()]);
+  instructing.add(k);
+  const file = tmpFile();
+  try {
+    const run = await enqueue(() => runAs(a, "src/agent.ts", ["--once"], { MONETA_INSTRUCTION: instruction, MONETA_RESULT_FILE: file }));
+    const r = takeResult<{ file: string } | { skipped: string }>(file);
+    const base = { agent: a.name ?? a.label, network: a.network, instruction };
+    if (r && "file" in r) {
+      const cycle = cycleFromFile(a, r.file);
+      const next =
+        cycle.outcome === "queued"
+          ? `The trade waits for the owner's signature: prepare_owner_action with action approve_trade${cycle.pendingId != null ? ` and pendingId ${cycle.pendingId}` : ""}, or approve it on the dashboard.`
+          : null;
+      return { ...base, ran: true, cycle, next };
+    }
+    if (r && "skipped" in r) return { ...base, ran: false, reason: r.skipped };
+    return { ...base, ran: false, reason: run.code === 0 ? "The committee did not meet." : `The cycle failed: ${lastLines(run.tail)}` };
+  } finally {
+    instructing.delete(k);
+    rmSync(file, { force: true });
+  }
+}
+
+// Advice-only questions are free for the asker and paid by Moneta: one per agent per minute, 30 an hour in total.
+const ASK_PER_HOUR = 30;
+const asked: number[] = [];
+const askedAgent = new Map<string, number>();
+let asking = 0;
+async function askCommittee(a: AgentRecord, question: string) {
+  const k = agentKey(a);
+  const since = Date.now() - (askedAgent.get(k) ?? 0);
+  if (since < 60_000) throw new Error(`One question per agent per minute; try again in ${Math.ceil((60_000 - since) / 1000)} s`);
+  const hour = lastHour(asked);
+  if (hour.length >= ASK_PER_HOUR) throw new Error("Moneta answers 30 questions an hour across all agents; try again later");
+  if (asking >= 3) throw new Error("The committees are busy answering other questions; try again in a minute");
+  askedAgent.set(k, Date.now());
+  asked.splice(0, asked.length, ...hour, Date.now());
+  asking++;
+  const file = tmpFile();
+  try {
+    const run = await runAs(a, "src/ask.ts", [], { MONETA_QUESTION: question, MONETA_RESULT_FILE: file });
+    const r = takeResult<Record<string, unknown>>(file);
+    if (!r) throw new Error(`The committee could not answer: ${lastLines(run.tail)}`);
+    return { agent: a.name ?? a.label, ...r };
+  } finally {
+    asking--;
+    rmSync(file, { force: true });
+  }
+}
+
+/** The agent an MCP owner key may instruct: the key's agent, still owned by the wallet that created the key. */
+async function keyedAgent(token: string | undefined, name: string, network?: string) {
+  const key = keyFor(token);
+  if (!key) throw new Error("instruct_committee needs the owner's key. On the agent's page, connect the owner's wallet and choose Connect to Claude, then add the server with the Authorization header it shows.");
+  const a = oneAgent(name, network);
+  if (!matchAgents(key.name).some((x) => agentKey(x) === agentKey(a)))
+    throw new Error(`This key belongs to ${key.name}, not ${a.name ?? a.label}`);
+  const owner = await ownerOf(a);
+  if (owner.wallet.toLowerCase() !== key.owner.toLowerCase()) throw new Error("The wallet that created this key no longer owns the vault");
+  touchKey(key.hash);
+  return a;
+}
+
 // ---------------------------------------------------------------- MCP
 const answersShape = z.object({
   horizon: z.enum(["under_6_months", "6_to_24_months", "over_2_years"]).describe("When will you need this money?"),
@@ -87,8 +218,73 @@ const networkShape = z.enum(NETWORKS as [Network, ...Network[]]);
 const teamShape = z.array(z.enum(ADVISORS as [AdvisorRole, ...AdvisorRole[]]));
 const text = (x: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(toJson(x), null, 2) }] });
 
-function mcpServer() {
-  const s = new McpServer({ name: "moneta", version: "1.0.0" });
+const failed = (e: unknown) => ({ isError: true, content: [{ type: "text" as const, text: (e as Error).message ?? String(e) }] });
+
+function mcpServer(token?: string) {
+  const s = new McpServer({ name: "moneta", version: "1.1.0" });
+  s.registerTool(
+    "ask_committee",
+    {
+      description:
+        "Ask an agent's investment committee a question and get advice only. Its hired advisors and its Director read a fresh snapshot of the vault and the market, plus the agent's last decisions, then each advisor answers and the Director says what it would do. Nothing is executed and no transaction is sent. Anyone can ask; one question per agent per minute. Takes 20 to 60 seconds. To make the committee act, the owner uses instruct_committee.",
+      inputSchema: {
+        name: z.string().describe("ENS name (alice.moneta.eth), label (alice) or vault address"),
+        question: z.string().min(3).max(MAX_INSTRUCTION).describe("The question, in plain words. Example: should I add more ETH this week?"),
+        network: networkShape.optional().describe("Only needed when the agent runs on both networks"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ name, question, network }) => {
+      try {
+        return text(await askCommittee(oneAgent(name, network), oneLine(question)));
+      } catch (e) {
+        return failed(e);
+      }
+    },
+  );
+  s.registerTool(
+    "instruct_committee",
+    {
+      description:
+        "Owner only: tell your agent's committee what you want, for example \"put 100 USD more into ETH\", \"set a stop loss at 1,900\", \"stop the DCA\" or \"why did you sell yesterday?\". It runs a full committee cycle now: the advisors and the Director read your request and follow it when it fits your profile, bands and limits, or say plainly why not; Risk reviews; code checks the limits; the vault executes; the agent pays for the cycle from its operating budget and logs it. Trades above your approval threshold still wait for your signature (see prepare_owner_action approve_trade). Needs the owner key from the agent's page (Connect to Claude), sent as Authorization: Bearer. Takes 30 to 90 seconds, longer if the runner is busy.",
+      inputSchema: {
+        name: z.string().describe("ENS name (alice.moneta.eth), label (alice) or vault address"),
+        instruction: z.string().min(3).max(MAX_INSTRUCTION).describe("What you want, in plain words"),
+        network: networkShape.optional().describe("Only needed when the agent runs on both networks"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+    async ({ name, instruction, network }) => {
+      try {
+        const a = await keyedAgent(token, name, network);
+        return text(await instructAgent(a, oneLine(instruction)));
+      } catch (e) {
+        return failed(e);
+      }
+    },
+  );
+  s.registerTool(
+    "prepare_owner_action",
+    {
+      description:
+        "Prepare an owner transaction for the owner to send from their own wallet; this tool sends nothing. Actions: approve_trade or reject_trade (a trade waiting for approval, needs pendingId; get_agent lists them under live.pendingTrades), to_budget (move USD of capital into the operating budget that pays the advisors), from_budget (move unused budget back to capital), withdraw (send USD from the vault to the owner), deposit (add USD to the vault; mints test mUSD first if the wallet has too little). Returns the transactions (to, data, chainId) in order, the wallet that must send them and a plain explanation.",
+      inputSchema: {
+        name: z.string().describe("ENS name (alice.moneta.eth), label (alice) or vault address"),
+        action: z.enum(OWNER_ACTIONS),
+        amountUsd: z.number().positive().optional().describe("USD amount, for to_budget, from_budget, withdraw and deposit"),
+        pendingId: z.number().int().min(0).optional().describe("The waiting trade's id, for approve_trade and reject_trade"),
+        network: networkShape.optional().describe("Only needed when the agent runs on both networks"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name, action, amountUsd, pendingId, network }) => {
+      try {
+        return text(await prepareOwnerAction(oneAgent(name, network), action as OwnerAction, amountUsd, pendingId));
+      } catch (e) {
+        return failed(e);
+      }
+    },
+  );
   s.registerTool(
     "list_agents",
     {
@@ -101,7 +297,7 @@ function mcpServer() {
   s.registerTool(
     "get_agent",
     {
-      description: "One agent by ENS name (alice.moneta.eth), label (alice) or vault address: live vault, policy, team, operating budget and its recent cycles with every advisor's opinion, the director's decision and the risk review.",
+      description: "One agent by ENS name (alice.moneta.eth), label (alice) or vault address: live vault, policy, team, operating budget, its standing strategies (DCA plan with installments done and next, stop loss and take profit orders, and the trades code made for them) and its recent cycles with every advisor's opinion, the director's decision and the risk review.",
       inputSchema: { name: z.string(), cycles: z.number().int().min(1).max(50).optional() },
       annotations: { readOnlyHint: true },
     },
@@ -179,11 +375,11 @@ function mcpServer() {
 
 // ---------------------------------------------------------------- HTTP
 const app = new Hono();
-app.use("*", cors({ origin: "*", allowHeaders: ["content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id"], exposeHeaders: ["mcp-session-id"] }));
+app.use("*", cors({ origin: "*", allowHeaders: ["content-type", "authorization", "mcp-session-id", "mcp-protocol-version", "last-event-id"], exposeHeaders: ["mcp-session-id"] }));
 app.onError((e, c) => c.json({ error: e.message }, 400));
 
 app.get("/", (c) =>
-  c.json({ service: "moneta", networks: NETWORKS, agents: listAgents().length, api: ["/api/agents", "/api/agents/:name", "/api/names/:label", "/api/estimate", "/api/prepare"], mcp: "/mcp" }),
+  c.json({ service: "moneta", networks: NETWORKS, agents: listAgents().length, api: ["/api/agents", "/api/agents/:name", "/api/agents/:name/instruct", "/api/agents/:name/keys", "/api/names/:label", "/api/estimate", "/api/prepare"], mcp: "/mcp" }),
 );
 app.get("/api/agents", async (c) => c.json(toJson(await listAgentViews({ owner: c.req.query("owner"), network: c.req.query("network") as Network | undefined }))));
 app.get("/api/agents/:name", async (c) => {
@@ -199,6 +395,57 @@ app.get("/api/estimate", async (c) => {
 app.post("/api/profile", async (c) => c.json(profileFor((await c.req.json()) as Answers)));
 app.post("/api/prepare", async (c) => c.json(await prepareCreate((await c.req.json()) as CreateRequest)));
 app.post("/api/agents/sync", async (c) => c.json(toJson(await syncOnce())));
+
+// The owner's wallet signs each request (personal_sign); the server checks it against the vault's owner on chain,
+// accepts it within 5 minutes and only once.
+type Signed = { message?: string; signature?: string };
+async function signedBody(c: { req: { json: () => Promise<unknown> } }) {
+  const b = (await c.req.json().catch(() => ({}))) as Signed;
+  if (typeof b.message !== "string" || typeof b.signature !== "string" || !/^0x[0-9a-fA-F]+$/.test(b.signature)) throw new Error("Send {message, signature}");
+  return { message: b.message, signature: b.signature as Hex };
+}
+const sameAgent = (param: string, signed: string) => matchAgents(param).some((a) => matchAgents(signed).some((b) => agentKey(a) === agentKey(b)));
+
+// Instruct the committee: a forced cycle with the owner's request. Answers when the cycle is done (30 to 90 s).
+app.post("/api/agents/:name/instruct", async (c) => {
+  const { message, signature } = await signedBody(c);
+  const m = parseInstruction(message);
+  if (!sameAgent(c.req.param("name"), m.name)) throw new Error("The signed message names another agent");
+  const a = oneAgent(m.name, m.network);
+  await checkOwnerSignature(a, message, signature, m.at);
+  return c.json(toJson(await instructAgent(a, m.instruction)));
+});
+
+// An MCP key for the owner: returned once, only its sha256 is kept. A new key replaces the owner's earlier one.
+app.post("/api/agents/:name/keys", async (c) => {
+  const { message, signature } = await signedBody(c);
+  const m = parseKeyMessage(message);
+  if (!sameAgent(c.req.param("name"), m.name)) throw new Error("The signed message names another agent");
+  const agents = matchAgents(m.name);
+  if (!agents.length) throw new Error(`No agent called ${m.name}`);
+  // The same name can run on both networks; the signer must own at least one of the vaults.
+  let owner: Awaited<ReturnType<typeof checkOwnerSignature>> | null = null;
+  let last: unknown = null;
+  for (const a of agents) {
+    try {
+      owner = await checkOwnerSignature(a, message, signature, m.at);
+      break;
+    } catch (e) {
+      last = e;
+    }
+  }
+  if (!owner) throw last as Error;
+  const name = agents[0].name ?? agents[0].label;
+  const token = createKey(name, owner.wallet);
+  const base = `${new URL(c.req.url).protocol === "https:" || c.req.header("x-forwarded-proto") === "https" ? "https" : "http"}://${c.req.header("x-forwarded-host") ?? c.req.header("host")}`;
+  return c.json({
+    name,
+    token,
+    mcp: `${base}/mcp`,
+    command: `claude mcp add --transport http moneta ${base}/mcp --header "Authorization: Bearer ${token}"`,
+    note: "Shown once. Creating a new key replaces this one.",
+  });
+});
 app.get("/api/paces", (c) => c.json(PACES));
 // Each seat's track record: opinions marked against the market 6 hours later (ERC-8004 feedback on Sepolia), its
 // current version and every version fired before it, with the post-mortem.
@@ -301,7 +548,7 @@ app.post("/team/:tier/:seat", async (c) => {
 
 app.all("/mcp", async (c) => {
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-  const server = mcpServer();
+  const server = mcpServer(bearer(c.req.header("authorization")));
   await server.connect(transport);
   return transport.handleRequest(c.req.raw);
 });

@@ -1,0 +1,32 @@
+{
+  "btcUsdE8": 4410688000000,
+  "hook": "0xe97CaEcB353834b6BacB7895ff14859347baA5c0",
+  "lpRouter": "0xc5CB4C76772D6E1B317a8Bde9836310e5ab9B4cE",
+  "poolAdmin": "0x421bb22b96F9aC724dBf2c1010fb4a913d6c994C",
+  "poolId": "0x142524a76c508ef7bd35c6900c0d1ef3fd3e80549c6d193e287bf4cb0ab4a33b",
+  "poolManager": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543",
+  "tickSpacing": 60,
+  "token0": "0x13DD3C0B70e72822B7dcC16FeE7BbFA838993E61",
+  "token1": "0x6feC881782EF0A266c8bF8e89FabA4AB465886fc",
+  "tpBTC": "0x13DD3C0B70e72822B7dcC16FeE7BbFA838993E61",
+  "note": "Open MonetaHook (v2). Moneta's own pool and vaults stay on the first hook 0x01ebBb0f1E7a9F4aD8eE2970026b95FaBB64A5c0. This pool belongs to a third-party wallet, its poolAdmin.",
+  "config": {
+    "baseFee": "0.50%",
+    "identityDiscount": "0.25%",
+    "minFee": "0.10%",
+    "defaultMaxImpactBps": 200,
+    "minLiquidityAge": "1 hour"
+  },
+  "txs": {
+    "hook deploy": "https://sepolia.etherscan.io/tx/0x271b7ee2480009bfa23e21d21ab1fba65c48799f88897a2e713bc011618308d4",
+    "tpBTC token": "https://sepolia.etherscan.io/tx/0x55d4a3d063172f7469b07fb4f004d237e4647664fa694018dabcc53dcb20fa64",
+    "setPoolConfig by third party": "https://sepolia.etherscan.io/tx/0x8df9c0eeeb2bded99e43f0947591520877cb0a1ea7de026a863954cfaafe8e9f",
+    "initialize at Chainlink BTC/USD": "https://sepolia.etherscan.io/tx/0x4583ba92119bc3aa213f16b785c18392e7f1bb36c48f3e66dc5b5f510c4212b8",
+    "mint mUSD": "https://sepolia.etherscan.io/tx/0x95b685f96bcf5e77aeed51e43b316d46520073956641c05fc51913ec25a4e461",
+    "mint tpBTC": "https://sepolia.etherscan.io/tx/0xae5410e3f81bf5fd3fac7a6dc2290bc4191cadb4ca0a85ca180446d4f63b767c",
+    "liquidity router": "https://sepolia.etherscan.io/tx/0x52b0127d305b0316f2fe384424d0b787092e768978b8a8ebb11877d86fededf6",
+    "approve mUSD": "https://sepolia.etherscan.io/tx/0x4a342464077f94667ba378f0b3e5711295ff1105871271c1a7b63b06e8af8ffe",
+    "approve tpBTC": "https://sepolia.etherscan.io/tx/0xb19f03ed4b7878b3a5c370291dca166d3aa3d7ef85d05f278d97f044cdb18dd4",
+    "seed full-range liquidity": "https://sepolia.etherscan.io/tx/0x9e55d10756c673b85cc7f1ab55489353a3f801aae95d994ceb7a4f238e4dddd0"
+  }
+}

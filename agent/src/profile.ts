@@ -81,3 +81,28 @@ export function scoreProfile(a: Answers): Policy {
   if (a.shareOfSavings === "almost_all" && profile === "aggressive") profile = "moderate";
   return { profile, score, ...POLICIES[profile] };
 }
+
+/**
+ * How each profile mixes the moves. Text the advisors and the Director read, plus the code limits on strategies.
+ * Conservative builds slowly and protects; aggressive trades on its read and keeps protection as a brake.
+ */
+export const STRATEGY_MIX: Record<ProfileName, { lean: string; dcaEveryHours: [number, number]; stopLossPct: [number, number]; takeProfitPct: [number, number] }> = {
+  conservative: {
+    lean: "This owner builds slowly and protects what is there. Prefer start_dca over a single buy whenever the asset sits below its band: small installments, at or under the approval threshold, every 24 to 72 hours. Keep a stop_loss on the asset whenever it holds more than a few percent of the portfolio, 5 to 10% under the market, selling 50 to 100% of the position. Profit goes to the pool with add_liquidity. Discretionary buys and sells are the exception, for band breaches only.",
+    dcaEveryHours: [24, 72],
+    stopLossPct: [5, 10],
+    takeProfitPct: [10, 25],
+  },
+  moderate: {
+    lean: "This owner wants a mix. Build a position over days with start_dca (every 12 to 48 hours) rather than buying it at once. Lock part of a gain with a take_profit 8 to 20% above the market (sell 25 to 50%) and keep a stop_loss 10 to 15% under it. Buy or sell outright when a trend is clear. Profit goes to the pool.",
+    dcaEveryHours: [12, 48],
+    stopLossPct: [10, 15],
+    takeProfitPct: [8, 20],
+  },
+  aggressive: {
+    lean: "This owner wants growth. Discretionary buys and sells on trends and dips, and liquidity in the pool for the fee discount, come first. Use start_dca only to average into a falling market (every 4 to 24 hours). Stops are wide: a take_profit 15 to 40% above the market on part of the position, and a stop_loss 20 to 30% under only as a brake for a crash.",
+    dcaEveryHours: [4, 24],
+    stopLossPct: [20, 30],
+    takeProfitPct: [15, 40],
+  },
+};

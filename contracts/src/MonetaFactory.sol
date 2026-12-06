@@ -18,6 +18,8 @@ import {MonetaVault, IIdentityRegistry} from "./MonetaVault.sol";
 contract MonetaFactory {
     using SafeERC20 for IERC20;
 
+    uint256 public constant DAILY_CHARGE_CYCLES = 4;
+
     struct Terms {
         MonetaVault.Limits usdLimits;
         MonetaVault.Limits assetLimits;
@@ -101,6 +103,8 @@ contract MonetaFactory {
         vault.setLimits(asset, terms.assetLimits);
         vault.setMaxImpactBps(terms.maxImpactBps);
         vault.setBudgetTerms(terms.budgetCap, terms.maxChargePerCycle);
+        // A day of reimbursements is capped at four full cycles: enough for a busy day, a hard stop for a stolen key.
+        vault.setMaxChargePerDay(terms.maxChargePerCycle * DAILY_CHARGE_CYCLES);
         if (budget > 0) vault.allocateBudget(budget);
         vault.registerIdentity(agentURI);
         agentId = vault.agentId();

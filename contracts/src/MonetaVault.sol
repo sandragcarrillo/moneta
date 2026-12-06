@@ -79,6 +79,10 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     uint256 public budgetCap;
     /// @notice Most the agent may pay Moneta for a single cycle.
     uint256 public maxChargePerCycle;
+    /// @notice Most the agent may be reimbursed in one UTC day, whatever the number of cycles. Bounds what a stolen
+    ///         agent key can take: refill and pay in a loop stops here. 0 = no reimbursements at all.
+    uint256 public maxChargePerDay;
+    mapping(uint256 day => uint256) public chargedOn;
     uint256 public totalCharged;
 
     event AgentSet(address indexed agent);
@@ -93,6 +97,7 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     event LiquidityChanged(PoolId indexed poolId, int256 liquidityDelta, int128 amount0, int128 amount1);
     event Withdrawn(address indexed token, address indexed to, uint256 amount);
     event BudgetTermsSet(uint256 budgetCap, uint256 maxChargePerCycle);
+    event DailyChargeCapSet(uint256 maxChargePerDay);
     event BudgetAllocated(uint256 amount, uint256 budget);
     event BudgetReleased(uint256 amount, uint256 budget);
     event BudgetRefilled(uint256 amount, uint256 budget);
@@ -112,6 +117,7 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     error ExceedsBudget(uint256 amount, uint256 budget);
     error ExceedsBudgetCap(uint256 wouldBe, uint256 budgetCap);
     error ExceedsMaxCharge(uint256 amount, uint256 maxChargePerCycle);
+    error ExceedsDailyCharge(uint256 wouldBe, uint256 maxChargePerDay);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -218,6 +224,11 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
         emit BudgetTermsSet(_budgetCap, _maxChargePerCycle);
     }
 
+    function setMaxChargePerDay(uint256 _maxChargePerDay) external onlyOwner {
+        maxChargePerDay = _maxChargePerDay;
+        emit DailyChargeCapSet(_maxChargePerDay);
+    }
+
     /// @notice Move capital into the operating budget.
     function allocateBudget(uint256 amount) external onlyOwner {
         budget += amount;
@@ -268,6 +279,10 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
     function payCycle(uint256 amount, bytes32 receiptHash) external onlyAgent {
         if (amount > maxChargePerCycle) revert ExceedsMaxCharge(amount, maxChargePerCycle);
         if (amount > budget) revert ExceedsBudget(amount, budget);
+        uint256 day = _today();
+        uint256 wouldBe = chargedOn[day] + amount;
+        if (wouldBe > maxChargePerDay) revert ExceedsDailyCharge(wouldBe, maxChargePerDay);
+        chargedOn[day] = wouldBe;
         budget -= amount;
         totalCharged += amount;
         budgetToken.safeTransfer(msg.sender, amount);
@@ -309,6 +324,10 @@ contract MonetaVault is IUnlockCallback, IERC721Receiver {
 
     function spentToday(address token) external view returns (uint256) {
         return spent[token][_today()];
+    }
+
+    function chargedToday() external view returns (uint256) {
+        return chargedOn[_today()];
     }
 
     // ------------------------------------------------------------------ v4

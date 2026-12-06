@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
-import { AppNav, Logo, StatusPill } from "@/components/mx/shell";
+import { AppNav, Logo } from "@/components/mx/shell";
 
 const grotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"], weight: ["500", "700"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["400", "500", "600"] });
@@ -20,7 +20,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <div className="flex items-center gap-2">
             {/* Both read the path, which is only known at request time. */}
             <Suspense fallback={<span className="h-10 w-28" />}>
-              <StatusPill />
               <AppNav />
             </Suspense>
           </div>

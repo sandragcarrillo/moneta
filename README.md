@@ -2,11 +2,20 @@
 
 An investor agent that works for you inside limits you set on-chain. It runs on Hedera, trades on a Uniswap v4 pool with a hook that prices swaps by conduct, and carries an ERC-8004 identity.
 
-Built for ETHGlobal Agentic Markets (Dec 3 to 10, 2026).
+Built for ETHGlobal Agentic Markets (Dec 3 to 6, 2026).
+
+**Live:** [moneta-six-teal.vercel.app](https://moneta-six-teal.vercel.app) (web app) · [API and MCP server](https://moneta-api-production-e22249a2.up.railway.app/api/agents). Six agents run on their own every 15 minutes, on Hedera testnet and Ethereum Sepolia.
 
 ## Status
 
-M1 (contracts), M2 (the agent and its committee), M3 (six advisors, usage billing, event-driven pace, ENS names) and M4 (anyone can create an agent: factory, web app, multi-agent runner, API and MCP server) run on Hedera testnet and Sepolia. Next up: a post-quantum key for owner actions (M5).
+Running on Hedera testnet and Sepolia:
+
+- Contracts: vault, factory, the hook, and a post-quantum owner guard.
+- The agent and its committee: six advisors, a Director and Risk, each a paid x402 service.
+- Usage billing from an operating budget, capped per cycle and per day on-chain.
+- Advisor reputation on ERC-8004: every opinion is marked against the market and weak advisors get fired.
+- ENS names for every agent and advisor.
+- Anyone can create an agent from the web app, the API or any MCP client.
 
 ## Uniswap v4 on Hedera
 
@@ -16,14 +25,16 @@ Uniswap v4 has no official deployment on Hedera, so we deployed v4-core ourselve
 
 | Contract | What it does |
 |---|---|
-| [`MonetaHook`](contracts/src/MonetaHook.sol) | Sets a dynamic LP fee per trader. Agents with an ERC-8004 identity get a discount, and so do agents with volume and agents that keep full-range liquidity committed. Also enforces a per-agent price-impact guardrail inside the pool |
-| [`MonetaVault`](contracts/src/MonetaVault.sol) | Holds the owner's funds. The agent can only trade allowed pools, under a max per trade and a daily cap. Trades above a threshold wait for the owner's approval. The vault owns the agent's ERC-8004 identity. It also keeps an operating budget, a separate box inside the USD balance that only pays for the agent's cycles (see Billing) |
+| [`MonetaHook`](contracts/src/MonetaHook.sol) | Sets a dynamic LP fee per trader. Agents with an ERC-8004 identity get a discount, and so do agents with volume and agents that keep full-range liquidity committed. Also enforces a per-agent price-impact guardrail inside the pool. Any pool can use it: whoever configures a pool first becomes its admin |
+| [`MonetaVault`](contracts/src/MonetaVault.sol) | Holds the owner's funds. The agent can only trade allowed pools, under a max per trade and a daily cap. Trades above a threshold wait for the owner's approval. The vault owns the agent's ERC-8004 identity. It also keeps an operating budget, a separate box inside the USD balance that only pays for the agent's cycles, with a cap per cycle and per day (see Billing) |
+| [`MonetaFactory`](contracts/src/MonetaFactory.sol) | Creates a ready vault for any owner in one transaction (see Anyone can create an agent) |
+| [`MonetaGuard`](contracts/src/MonetaGuard.sol) | Optional post-quantum owner: withdrawals and ownership changes need the wallet and a Falcon-512 signature (see Post-quantum owner) |
 
 ### Fees in the mUSD/mHBAR pool
 
 | Trader | LP fee |
 |---|---|
-| Anonymous | 0.30% |
+| Any trader (the usual fee for a volatile pair) | 0.30% |
 | Agent with an ERC-8004 identity | 0.20% |
 | + 1,000 mUSD of volume | 0.15% |
 | + full-range liquidity committed for 10 min | 0.06% (floor) |
@@ -33,7 +44,8 @@ Uniswap v4 has no official deployment on Hedera, so we deployed v4-core ourselve
 **Anti-gaming rules**
 - Only full-range positions count as commitment, because a far out-of-range sliver carries no risk.
 - Liquidity counts only after a minimum age. Pulling it early starts a cooldown before the discount comes back.
-- Volume discounts are always smaller than the fees the volume pays.
+- Volume only lowers the fee by 0.05 points, and the fee never drops under the pool's floor, so no agent trades for free.
+- The volume threshold is set per pool. Moneta's testnet pools use 1,000 USD so the demo agents reach it in days; volume counts from the agent's first trade and does not expire, so a production pool would set a much higher threshold.
 
 ### Hook callbacks
 
@@ -45,6 +57,36 @@ The hook's address bits enable these five callbacks:
 | `beforeSwap` | Computes the fee for the sender and records the price for the guardrail |
 | `afterSwap` | Records the agent's volume and checks price impact (reverts above the limit) |
 | `afterAddLiquidity` / `afterRemoveLiquidity` | Tracks committed liquidity and the cooldown |
+
+### Where Moneta touches Uniswap v4
+
+| What | Where |
+|---|---|
+| Hook permissions (five callbacks) | [`MonetaHook.sol#L94`](contracts/src/MonetaHook.sol#L94) |
+| Per-pool config and pool admin | [`MonetaHook.sol#L117`](contracts/src/MonetaHook.sol#L117), [`#L137`](contracts/src/MonetaHook.sol#L137) |
+| Requires a dynamic-fee pool | [`MonetaHook.sol#L182`](contracts/src/MonetaHook.sol#L182) |
+| Per-trader fee returned with `OVERRIDE_FEE_FLAG` | [`MonetaHook.sol#L188-L203`](contracts/src/MonetaHook.sol#L188-L203) |
+| Volume and price-impact guardrail | [`MonetaHook.sol#L206`](contracts/src/MonetaHook.sol#L206) |
+| Committed liquidity and cooldown | [`MonetaHook.sol#L236`](contracts/src/MonetaHook.sol#L236), [`#L254`](contracts/src/MonetaHook.sol#L254) |
+| Fee formula | [`MonetaHook.sol#L283`](contracts/src/MonetaHook.sol#L283) |
+| The vault unlocks PoolManager itself, so the hook sees the vault as `sender` | [`MonetaVault.sol#L251`](contracts/src/MonetaVault.sol#L251), [`#L335`](contracts/src/MonetaVault.sol#L335), [`#L372`](contracts/src/MonetaVault.sol#L372) |
+| Liquidity in and out of the pool | [`MonetaVault.sol#L301`](contracts/src/MonetaVault.sol#L301) |
+| `slot0` read through `extsload` (no StateView on Hedera) | [`agent/src/chain.ts`](agent/src/chain.ts) |
+
+Our notes for the Uniswap team are in [`FEEDBACK.md`](FEEDBACK.md).
+
+### The hook is open to any pool
+
+The second hook on Sepolia has no owner. Whoever calls `setPoolConfig` first for a pool becomes that pool's admin, and only that admin can change it later (`setPoolAdmin` hands it over). The config has hard bounds: base fee up to 10%, impact limit up to 100%, liquidity age up to 30 days.
+
+To prove it, a wallet that has nothing to do with Moneta ([`0x421b…994C`](https://sepolia.etherscan.io/address/0x421bb22b96F9aC724dBf2c1010fb4a913d6c994C)) created its own token (tpBTC), opened an mUSD/tpBTC pool on the hook with its own rules (0.50% base fee, 0.25% off for agents with an identity, a 0.10% floor, a 2% impact cap) and added about 20,000 USD per side. Moneta's deployer then tried to change that pool's config and the hook reverted with `NotPoolAdmin`.
+
+| | Address |
+|---|---|
+| Open MonetaHook (v2) | [`0xe97C…a5c0`](https://sepolia.etherscan.io/address/0xe97CaEcB353834b6BacB7895ff14859347baA5c0) |
+| Third-party pool | id `0x1425…a33b`, admin `0x421b…994C`. Details in [`sepolia-open-hook.json`](contracts/deployments/sepolia-open-hook.json) |
+
+Moneta's own pools and vaults stay on the first hook.
 
 ## Hedera testnet deployment
 
@@ -122,6 +164,26 @@ The owner deposits once. The vault splits the deposit into two boxes: capital th
 - The owner caps what one cycle may cost (`maxChargePerCycle`) and how large the budget may grow (`budgetCap`). Anything above the per-cycle cap is absorbed by Moneta.
 - When the budget runs low (under 20% of its cap), realized profit tops it up to half the cap with `refillBudget`, so the agent can pay for itself. The rest of the profit goes to the pool.
 - With no budget left, the agent stops calling models. The owner can release unused budget back to capital and withdraw it at any time.
+- The vault also caps what the agent can charge in one day (`maxChargePerDay`). Vaults from the current Sepolia factory set it to four cycles' worth, so even a stolen agent key can only drain a few cycles a day from the budget, never the capital.
+
+### Every advisor is a paid service (x402)
+
+Each seat (the six advisors, the Director and Risk) is an HTTP endpoint that sells one opinion per call over x402. The agent buys every opinion it uses from its own account, on its own network, and the vault's operating budget reimburses it after the cycle:
+
+- Hedera agents pay in HBAR through the Blocky402 facilitator.
+- Sepolia agents pay in mUSD with a Permit2 signature. Moneta runs its own facilitator there; it only pays gas, since the signed permit fixes the token, the amount and the recipient.
+
+Code: [`agent/src/x402.ts`](agent/src/x402.ts).
+
+### Reputation: advisors are marked, and weak ones get fired
+
+Six hours after each opinion, code marks it against what the market did. A buy scores by how much the price rose, a sell by how much it fell (5% the right way is 100, the wrong way 0), a hold is a neutral 50 because it bets on nothing. Each mark is ERC-8004 feedback on Sepolia, from the investor agent to the advisor's own identity (tag `markout-6h`).
+
+The dashboard shows each seat's **edge**: its average minus 50. Zero means it did as well as doing nothing, a negative edge means its calls lost money. The Director sees every seat's record and weighs opinions by it.
+
+An advisor whose last 8 opinions average under 40 (an edge under −10) is fired. Moneta writes a post-mortem, the seat starts a new version with a fresh ERC-8004 identity and the lessons in its prompt, the old identity is marked inactive, and the seat's ENS name points to the new one. On Dec 5 two seats were fired this way: Steady ([tx](https://sepolia.etherscan.io/tx/0x11ca3383e072c60972073d0039a716a6f8b440ff1b4c911b34f730a64e8a7d5f)) and Flows ([tx](https://sepolia.etherscan.io/tx/0x7f9fdd29b616e491e24b6b393445bb67fb510d019e99733467a299fb490b0d43)).
+
+Code: [`agent/src/reputation.ts`](agent/src/reputation.ts).
 
 | Tier | Advisors | Director and Risk | News |
 |---|---|---|---|
@@ -178,12 +240,14 @@ MONETA_NETWORK=sepolia npm run agent         # same, on Sepolia (mUSD/mETH)
 
 | Network | MonetaFactory |
 |---|---|
-| Hedera testnet | [`0x09c4a36877d53539E874370b6DA01d3115648040`](https://hashscan.io/testnet/contract/0x09c4a36877d53539E874370b6DA01d3115648040) |
-| Ethereum Sepolia | [`0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A`](https://sepolia.etherscan.io/address/0xdB28f84d23331308327C6f8Ee0bD9D9df88DD93A) |
+| Hedera testnet | [`0xFf96064A0AE6FDEB03756324E4aD3D59C75F10E7`](https://hashscan.io/testnet/contract/0xFf96064A0AE6FDEB03756324E4aD3D59C75F10E7) |
+| Ethereum Sepolia | [`0x6E0D9C4281da7eFD78e0d92AcC97fA2D2e4B3708`](https://sepolia.etherscan.io/address/0x6E0D9C4281da7eFD78e0d92AcC97fA2D2e4B3708). Each vault it creates also caps what the agent may charge in a day at four cycles' worth |
+
+Earlier factories are listed under `previousFactories` in the deployment files. The server still runs the vaults they created.
 
 The flow:
 
-1. **Web app** (`web/`, Next.js): five questions, the team, tier and pace with a live monthly estimate, the network, the name and the deposit. The owner mints test mUSD, approves the factory and calls `createVault` from their own wallet.
+1. **Web app** (`web/`, Next.js): the owner connects a wallet first. Moneta reads its public history on Blockscout (age, transactions, tokens held, DeFi contracts used) and suggests an answer to the experience question; the owner can change it. Then five questions, the team, tier and pace with a live monthly estimate, the network, the name and the deposit. The owner mints test mUSD, approves the factory and calls `createVault` from their own wallet.
 2. **Server** (`agent/src/server.ts`): scans `VaultCreated` on both networks, writes the agent's profile and team, and gives it `<label>.moneta.eth` (owned by the owner, on its own resolver, with the runner allowed to write only the last-cycle record). Every 15 minutes it runs one tick per agent. Everything that writes to chain goes through one queue, released between agents.
 3. **Dashboard** (`/agents/<name>`): the live vault, the operating budget, the limits, every committee decision with each advisor's opinion and the proofs, and the owner's actions (approve or reject waiting trades, move capital into the budget, add or withdraw dollars).
 
@@ -216,6 +280,19 @@ npm run sync                        # scan the factories and name new agents
 ```
 
 The Docker image (`Dockerfile`, Node plus Foundry for the testnet keeper) keeps its state in `MONETA_STATE` (a volume). On first boot it copies `agent/seed` into it: the first agent's profile and history, the fleet and the ENS resolvers. `npm run seed` refreshes the seed from local state.
+
+Production runs this image on Railway (runner, API and MCP) and the web app on Vercel. Only one runner may write with the agent key at a time, or the transaction nonces collide.
+
+## Post-quantum owner
+
+[`MonetaGuard`](contracts/src/MonetaGuard.sol) can own a vault in place of the owner's wallet. The owner enrolls a Falcon-512 public key and hands the vault to the guard. Daily actions (approve or reject a waiting trade, move money between capital and budget) still need only the wallet. Anything that moves funds out or changes who controls the vault needs the wallet and a Falcon signature, verified on-chain by ZKNOX's ETHFALCON. If the wallet key is ever broken, the Falcon key alone can move the vault to a new wallet. Falcon keys and signatures are built in [`agent/src/pq.ts`](agent/src/pq.ts), in the shape ETHFALCON reads.
+
+| | Address (Sepolia) |
+|---|---|
+| MonetaGuard | [`0x98Fc…f007`](https://sepolia.etherscan.io/address/0x98Fc7D40950F95887aA20851991442940fC0f007) |
+| Falcon-512 verifier (ZKNOX) | [`0x9356…8330`](https://sepolia.etherscan.io/address/0x93567B08aE253d039F907624b50C499B8da18330) |
+
+Experimental: the Falcon verifier is not audited.
 
 ## ENS: every agent has a name
 

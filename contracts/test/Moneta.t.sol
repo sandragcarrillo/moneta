@@ -46,7 +46,7 @@ contract MonetaTest is Test, Deployers {
                 | Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG
         );
         address hookAddr = address(flags ^ (uint160(0x4444) << 144));
-        deployCodeTo("MonetaHook.sol:MonetaHook", abi.encode(manager, registry, admin), hookAddr);
+        deployCodeTo("MonetaHook.sol:MonetaHook", abi.encode(manager, registry), hookAddr);
         hook = MonetaHook(hookAddr);
 
         poolKey = PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, SPACING, IHooks(hookAddr));
@@ -231,10 +231,52 @@ contract MonetaTest is Test, Deployers {
         hook.linkAgent(0);
     }
 
-    function test_onlyAdminConfiguresPools() public {
+    function test_onlyPoolAdminChangesItsPool() public {
+        assertEq(hook.poolAdmin(poolId), admin);
         MonetaHook.PoolConfig memory c;
-        vm.expectRevert();
+        vm.expectRevert(MonetaHook.NotPoolAdmin.selector);
         hook.setPoolConfig(poolKey, c);
+        vm.prank(admin);
+        hook.setPoolAdmin(poolKey, address(0xBEEF));
+        vm.prank(admin);
+        vm.expectRevert(MonetaHook.NotPoolAdmin.selector);
+        hook.setPoolConfig(poolKey, c);
+        vm.prank(address(0xBEEF));
+        hook.setPoolConfig(poolKey, c);
+    }
+
+    /// Anyone can bring their own pool to the hook and set their own incentives for agents, inside the bounds.
+    function test_anyoneConfiguresANewPool() public {
+        PoolKey memory theirs = PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, 10, IHooks(address(hook)));
+        address lp = address(0xCAFE);
+        MonetaHook.PoolConfig memory c = MonetaHook.PoolConfig({
+            baseFee: 5000,
+            identityDiscount: 2000,
+            volumeDiscount: 0,
+            liquidityDiscount: 0,
+            minFee: 1000,
+            defaultMaxImpactBps: 50,
+            minLiquidityAge: 1 hours,
+            volumeThreshold: 0,
+            liquidityThreshold: 0
+        });
+        vm.prank(lp);
+        hook.setPoolConfig(theirs, c);
+        assertEq(hook.poolAdmin(theirs.toId()), lp);
+        manager.initialize(theirs, SQRT_PRICE_1_1);
+        assertEq(hook.quoteFee(theirs, address(this)), 5000);
+
+        c.baseFee = 200_000; // 20%: over the hook's 10% bound
+        vm.prank(lp);
+        vm.expectRevert(MonetaHook.InvalidConfig.selector);
+        hook.setPoolConfig(theirs, c);
+    }
+
+    function test_configOnlyForThisHooksPools() public {
+        PoolKey memory other = PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, 10, IHooks(address(0)));
+        MonetaHook.PoolConfig memory c;
+        vm.expectRevert(MonetaHook.WrongHook.selector);
+        hook.setPoolConfig(other, c);
     }
 
     // ------------------------------------------------------------------ hook: guardrail
@@ -354,8 +396,26 @@ contract MonetaTest is Test, Deployers {
     function _budgetSetup() internal {
         vm.startPrank(owner);
         vault.setBudgetTerms(50e18, 1e18);
+        vault.setMaxChargePerDay(4e18);
         vault.allocateBudget(20e18);
         vm.stopPrank();
+    }
+
+    /// A stolen agent key that loops refill + pay stops at the owner's daily cap; the next day it gets one more cap.
+    function test_stolenKeyCannotDrainThroughCycles() public {
+        _budgetSetup();
+        vm.startPrank(agentKey);
+        for (uint256 i; i < 4; ++i) {
+            vault.payCycle(1e18, bytes32(i));
+            vault.refillBudget(1e18);
+        }
+        vm.expectRevert(abi.encodeWithSelector(MonetaVault.ExceedsDailyCharge.selector, 5e18, 4e18));
+        vault.payCycle(1e18, bytes32(0));
+        vm.stopPrank();
+        assertEq(vault.chargedToday(), 4e18);
+        vm.warp(block.timestamp + 1 days);
+        vm.prank(agentKey);
+        vault.payCycle(1e18, bytes32(0));
     }
 
     function test_budgetReimbursesAgentForCycle() public {
@@ -381,6 +441,7 @@ contract MonetaTest is Test, Deployers {
     function test_cannotChargeMoreThanBudget() public {
         vm.startPrank(owner);
         vault.setBudgetTerms(50e18, 10e18);
+        vault.setMaxChargePerDay(10e18);
         vault.allocateBudget(1e18);
         vm.stopPrank();
         vm.prank(agentKey);

@@ -40,7 +40,7 @@ contract MonetaFactoryTest is Test, Deployers {
                 | Hooks.BEFORE_SWAP_FLAG | Hooks.AFTER_SWAP_FLAG
         );
         address hookAddr = address(flags ^ (uint160(0x4444) << 144));
-        deployCodeTo("MonetaHook.sol:MonetaHook", abi.encode(manager, registry, admin), hookAddr);
+        deployCodeTo("MonetaHook.sol:MonetaHook", abi.encode(manager, registry), hookAddr);
         hook = MonetaHook(hookAddr);
         poolKey = PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, 60, IHooks(hookAddr));
         vm.prank(admin);

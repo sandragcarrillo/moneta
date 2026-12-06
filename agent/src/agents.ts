@@ -65,7 +65,9 @@ export async function scan(network: Network): Promise<AgentRecord[]> {
   if (!n.d.factory) return [];
   const scanned = readJson<Record<string, number>>(SCAN, {});
   const head = Number(await n.client.getBlockNumber());
-  let from = scanned[network] ?? n.d.factoryBlock ?? head;
+  // One cursor per factory: a new factory starts at its own deploy block, whatever the old one had reached.
+  const cursor = `${network}:${n.d.factory.toLowerCase()}`;
+  let from = scanned[cursor] ?? n.d.factoryBlock ?? head;
   const step = network === "sepolia" ? 5_000 : 1_000;
   const agents = readJson<AgentRecord[]>(FILE, []);
   const added: AgentRecord[] = [];
@@ -97,7 +99,7 @@ export async function scan(network: Network): Promise<AgentRecord[]> {
     }
     from = to + 1;
   }
-  scanned[network] = head + 1;
+  scanned[cursor] = head + 1;
   mkdirSync(path.dirname(FILE), { recursive: true });
   writeFileSync(FILE, JSON.stringify(agents, null, 2));
   writeFileSync(SCAN, JSON.stringify(scanned));

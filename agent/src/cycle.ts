@@ -1,4 +1,6 @@
 // One investment cycle: read state, the committee decides, code guards, the vault executes, HCS records.
+// MONETA_INSTRUCTION carries the owner's request into the advisors' and the Director's prompts; the cycle is recorded
+// with it (ownerAsk). MONETA_RESULT_FILE, when set, receives the path of the cycle file (or why no cycle ran).
 // Usage: npx tsx src/cycle.ts
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -9,18 +11,27 @@ import { writeLastCycle } from "./triggers.js";
 import { receipt } from "./pricing.js";
 import { refillFromProfit, payForCycle, MIN_BUDGET_USD } from "./billing.js";
 import { takeSnapshot, readLedger, writeLedger } from "./snapshot.js";
-import { runCommittee } from "./committee.js";
+import { runCommittee, recentDecisions } from "./committee.js";
 import { x402Label } from "./x402.js";
 import { markDue, seatVersions } from "./reputation.js";
 import { guard } from "./guard.js";
 import { execute, type Execution } from "./execute.js";
 import { logToHcs, closeHcs } from "./hcs.js";
+import { isStrategy } from "./actions.js";
+import { applyStrategy, readStrategies, writeStrategies } from "./strategy-state.js";
+import { runStrategies } from "./strategies.js";
 import { agentEnsName, publishCycle } from "./ens/publish.js";
 import { advisorName } from "./ens/records.js";
 
 const profileFile = path.join(STATE_DIR, "profile.json");
 if (!existsSync(profileFile)) throw new Error("Apply a profile first: npm run profile -- profiles/moderate.json");
 const { policy } = JSON.parse(readFileSync(profileFile, "utf8")) as { policy: Policy };
+const instruction = process.env.MONETA_INSTRUCTION?.trim() || null;
+/** Tells the server that started this cycle where its record is, or why none was written. */
+function report(r: { file: string } | { skipped: string }) {
+  if (process.env.MONETA_RESULT_FILE) writeFileSync(process.env.MONETA_RESULT_FILE, JSON.stringify(r));
+}
+if (instruction) console.log(`The owner asks: ${instruction}\n`);
 
 let snap = await takeSnapshot(policy);
 // Profit pays the team first: refill the operating budget up to the owner's cap before anything else.
@@ -40,6 +51,7 @@ process.env.MONETA_TIER = hired.tier;
 console.log(`Team (${hired.tier}): ${team.join(", ")} · operating budget ${snap.budget.usd.toFixed(2)} USD (cap ${snap.budget.capUsd}, max ${snap.budget.maxChargePerCycleUsd} per cycle)\n`);
 if (snap.budget.usd < MIN_BUDGET_USD) {
   console.log(`Operating budget below ${MIN_BUDGET_USD} USD: skipping the committee. The owner can allocate more, or profit will refill it.`);
+  report({ skipped: `The operating budget is ${snap.budget.usd.toFixed(2)} USD, under the ${MIN_BUDGET_USD} USD a cycle needs. Move some capital into the budget, then ask again.` });
   process.exit(0);
 }
 
@@ -47,11 +59,11 @@ if (snap.budget.usd < MIN_BUDGET_USD) {
 await markDue((s) => console.log(s)).catch((e) => console.log(`Marking failed: ${String(e).slice(0, 200)}`));
 const versions = seatVersions();
 
-const c = await runCommittee(policy, snap, team);
+const c = await runCommittee(policy, snap, team, instruction ? { text: instruction, recent: recentDecisions(STATE_DIR) } : undefined);
 const bill = receipt(c.usage);
 const payment = await payForCycle(snap, bill, c.purchases);
 for (const o of c.opinions) {
-  console.log(o.opinion ? `[${o.role}] ${o.opinion.action} ${o.opinion.amountUsd} USD (confidence ${o.opinion.confidence}): ${o.opinion.reasoning}` : `[${o.role}] no opinion (model refusal)`);
+  console.log(o.opinion ? `[${o.role}] ${o.opinion.action} ${o.opinion.amountUsd} USD${o.opinion.plan ? ` every ${o.opinion.plan.everyHours}h x${o.opinion.plan.installments}` : ""}${o.opinion.stop ? ` ${o.opinion.stop.kind} at ${o.opinion.stop.triggerPrice}, ${o.opinion.stop.sellPct}%` : ""} (confidence ${o.opinion.confidence}): ${o.opinion.reasoning}` : `[${o.role}] no opinion (model refusal)`);
 }
 const dec = c.decision;
 console.log(dec ? `\n[director] ${dec.action} ${dec.amountUsd} USD, follows ${dec.followed.join(", ") || "no one"}: ${dec.reasoning}` : "\n[director] no decision, holding");
@@ -62,6 +74,22 @@ if (!dec || dec.action === "hold") {
   outcome = { status: "hold", detail: dec?.reasoning ?? "no decision from the committee" };
 } else if (c.review && !c.review.approve) {
   outcome = { status: "vetoed", detail: c.review.reasoning };
+} else if (isStrategy(dec.action)) {
+  // A strategy is checked by code like a trade, then saved; its trades run on later ticks through guard.ts.
+  const r = applyStrategy(policy, snap, { ...dec, action: dec.action }, readStrategies(STATE_DIR));
+  if (!r.ok) {
+    outcome = { status: "blocked_by_guard", detail: r.reason };
+  } else {
+    writeStrategies(STATE_DIR, r.state);
+    if (r.notes.length) console.log(`[guard] ${r.notes.join("; ")}`);
+    outcome = { status: "set", detail: r.detail, guardNotes: r.notes };
+    if (dec.action === "start_dca") {
+      // The first installment buys now, so the plan shows up in the vault this cycle.
+      const run = await runStrategies(policy, snap);
+      const first = run.events.find((e) => e.kind === "dca");
+      if (first) outcome = { ...outcome, detail: `${r.detail}. ${first.detail}`, tx: first.tx };
+    }
+  }
 } else {
   const g = guard(policy, snap, dec.action, dec.amountUsd);
   if (!g.ok) {
@@ -97,12 +125,13 @@ const entry = {
   agentId: d.agentId,
   at: snap.at,
   profile: policy.profile,
+  ...(instruction ? { ownerAsk: short(instruction) } : {}),
   portfolioUsd: Math.round(p.totalUsd * 100) / 100,
   network: NETWORK,
   asset: ASSET.symbol,
   assetUsd: Math.round(snap.price.marketUsdPerAsset * 1e5) / 1e5,
   advisors: c.opinions.map((o) => ({ role: o.role, ens: advisorName(o.role), action: o.opinion?.action ?? null, usd: o.opinion?.amountUsd ?? 0 })),
-  decision: dec ? { action: dec.action, usd: dec.amountUsd, why: short(dec.reasoning) } : null,
+  decision: dec ? { action: dec.action, usd: dec.amountUsd, ...(dec.plan ? { plan: dec.plan } : {}), ...(dec.stop ? { stop: dec.stop } : {}), why: short(dec.reasoning) } : null,
   risk: c.review ? { approve: c.review.approve, why: short(c.review.reasoning) } : null,
   outcome: { status: outcome.status, tx: outcome.tx?.split("/").pop(), detail: short(outcome.detail) },
   usage: bill.lines.map((l) => ({ seat: l.seat, model: l.model, in: l.inputTokens, out: l.outputTokens, searches: l.searches })),
@@ -131,7 +160,7 @@ const ens = await publishCycle({
 if (ens) console.log(`${ensName} updated its "last-cycle" record: ${ens}`);
 
 mkdirSync(path.join(STATE_DIR, "cycles"), { recursive: true });
-writeFileSync(
-  path.join(STATE_DIR, "cycles", `${snap.at.replace(/[:.]/g, "-")}.json`),
-  JSON.stringify({ snapshot: { ...snap, raw: undefined }, team: hired, seatVersions: versions, committee: c, bill, payment, refill, outcome, hcs, ens }, null, 2),
-);
+const cycleFile = path.join(STATE_DIR, "cycles", `${snap.at.replace(/[:.]/g, "-")}.json`);
+const ownerAsk = instruction ? { text: instruction, at: new Date().toISOString() } : undefined;
+writeFileSync(cycleFile, JSON.stringify({ snapshot: { ...snap, raw: undefined }, ownerAsk, team: hired, seatVersions: versions, committee: c, bill, payment, refill, outcome, hcs, ens }, null, 2));
+report({ file: cycleFile });

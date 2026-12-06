@@ -3,10 +3,10 @@
 import type { Policy } from "./profile.js";
 import { ASSET } from "./config.js";
 import type { Snapshot } from "./snapshot.js";
-import type { Action } from "./committee.js";
+import { isStrategy, type Action, type TradeAction } from "./actions.js";
 
 export interface Order {
-  action: Exclude<Action, "hold">;
+  action: TradeAction;
   amountUsd: number;
 }
 export type GuardResult = { ok: true; order: Order; notes: string[] } | { ok: false; reason: string };
@@ -16,6 +16,8 @@ const MAX_PRICE_DEVIATION_PCT = 3;
 
 export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: number): GuardResult {
   if (action === "hold") return { ok: false, reason: "The committee chose to hold" };
+  // Strategies are checked by applyStrategy (strategy-state.ts); each trade they later make comes back through here.
+  if (isStrategy(action)) return { ok: false, reason: `${action} is a strategy, not a trade` };
   const notes: string[] = [];
   const p = s.portfolio;
   let amount = Math.min(amountUsd, policy.maxTradeUsd);
@@ -24,6 +26,7 @@ export function guard(policy: Policy, s: Snapshot, action: Action, amountUsd: nu
   const room = policy.dailyCapUsd - s.limits.spentTodayUsd;
   // Moving liquidity in or out of the pool spends nothing, so the daily cap does not apply to it.
   const liquidityMove = action === "add_liquidity" || action === "remove_liquidity";
+  if (!liquidityMove && room < MIN_ORDER_USD) return { ok: false, reason: `Today's ${policy.dailyCapUsd} USD trading cap is used up; it resets at 00:00 UTC` };
   if (!liquidityMove && amount > room) {
     amount = room;
     notes.push(`amount cut to what is left of the daily cap (${room.toFixed(2)} USD)`);

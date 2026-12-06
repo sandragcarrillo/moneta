@@ -4,7 +4,15 @@ import { ArrowUpRight, CaretDown, Seal, SealWarning } from "@phosphor-icons/reac
 import type { Cycle, Opinion } from "@/lib/api";
 import { ADVISOR_NAME, ago, usd } from "@/lib/content";
 
-const verb = (action: string) => action.replace(/_/g, " ");
+const NAMES: Record<string, string> = {
+  add_liquidity: "move to pool",
+  remove_liquidity: "pull from pool",
+  start_dca: "start DCA",
+  stop_dca: "stop DCA",
+  set_stop: "set stop",
+  clear_stop: "clear stop",
+};
+const verb = (action: string) => NAMES[action] ?? action.replace(/_/g, " ");
 
 export function ActionTag({ action, amountUsd, size = "sm" }: { action: string; amountUsd: number; size?: "sm" | "lg" }) {
   const tone = action === "buy" ? "text-verdigris" : action === "sell" ? "text-rust" : action === "hold" || action === "none" ? "text-ink-3" : "text-ink";

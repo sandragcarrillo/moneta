@@ -1,4 +1,5 @@
-// The Moneta server's API (agent/src/server.ts). Everything here is read-only, except sync after a createVault.
+// The Moneta server's API (agent/src/server.ts). Everything here is read-only, except sync after a createVault and the
+// owner's signed requests (instruct the committee, create an MCP key).
 export const API = (process.env.NEXT_PUBLIC_MONETA_API ?? "http://localhost:8790").replace(/\/$/, "");
 
 export type Network = "sepolia" | "hedera-testnet";
@@ -27,10 +28,18 @@ export interface Policy {
   advisors: AdvisorRole[];
 }
 
+export type StopKind = "stop_loss" | "take_profit";
+/** start_dca: the schedule. Null on other moves and on cycles from before strategies. */
+export type PlanParams = { everyHours: number; installments: number } | null;
+/** set_stop: the order; clear_stop: the kind to clear (null clears both). */
+export type StopParams = { kind: StopKind; triggerPrice: number; sellPct: number } | null;
+
 export interface Opinion {
   role: AdvisorRole;
   action: string;
   amountUsd: number;
+  plan?: PlanParams;
+  stop?: StopParams;
   confidence: number;
   reasoning: string;
 }
@@ -39,6 +48,8 @@ export interface Cycle {
   at: string;
   action: string;
   amountUsd: number;
+  plan?: PlanParams;
+  stop?: StopParams;
   outcome: string;
   detail: string | null;
   tx: string | null;
@@ -57,7 +68,36 @@ export interface Cycle {
   guardNotes: string[];
   ens: string | null;
   portfolioUsd: number | null;
+  /** What the owner asked, when the owner started this cycle. Absent on older servers. */
+  ownerAsk?: string | null;
+  /** A queued trade's id in the vault. */
+  pendingId?: number | null;
 }
+
+/** What the committee did with the owner's instruction: the cycle it ran, or why it did not meet. */
+export interface InstructResult {
+  agent: string;
+  network: Network;
+  instruction: string;
+  ran: boolean;
+  cycle?: Cycle;
+  next?: string | null;
+  reason?: string;
+}
+
+export interface McpKey {
+  name: string;
+  token: string;
+  mcp: string;
+  command: string;
+  note: string;
+}
+
+/** The text the owner's wallet signs to instruct the committee. Must match agent/src/owner.ts. */
+export const instructionMessage = (name: string, network: Network, instruction: string, at: string) =>
+  `Moneta: instruct ${name} on ${network}\nInstruction: ${instruction.replace(/\s+/g, " ").trim()}\nAt: ${at}`;
+/** The text the owner's wallet signs to get an MCP key. */
+export const keyMessage = (name: string, at: string) => `Moneta: create an MCP key for ${name} at ${at}`;
 
 export interface PendingTrade {
   id: number;
@@ -90,6 +130,53 @@ export interface LiveVault {
   };
 }
 
+export interface DcaPlan {
+  id: string;
+  startedAt: string;
+  amountUsd: number;
+  everyHours: number;
+  installments: number;
+  done: number;
+  skipped: number;
+  spentUsd: number;
+  lastAt: string | null;
+  nextAt: string;
+  status: "active" | "done" | "stopped";
+  endedAt?: string;
+  endReason?: string;
+  why?: string;
+}
+
+export interface StopOrder {
+  id: string;
+  kind: StopKind;
+  triggerPrice: number;
+  sellPct: number;
+  setAt: string;
+  priceAtSet: number;
+  status: "active" | "triggered" | "cleared";
+  endedAt?: string;
+  lastBlock?: string;
+  why?: string;
+}
+
+export interface StrategyEvent {
+  at: string;
+  kind: "dca" | StopKind;
+  status: "executed" | "queued" | "failed" | "skipped" | "blocked";
+  amountUsd: number;
+  detail: string;
+  tx?: string;
+  price?: number;
+}
+
+/** Standing orders the Director set; code runs them every tick. `log` is newest first. */
+export interface Strategies {
+  dca: DcaPlan | null;
+  stops: StopOrder[];
+  log: StrategyEvent[];
+}
+
 export interface Agent {
   name: string | null;
   label: string;
@@ -106,6 +193,8 @@ export interface Agent {
   live: LiveVault | { error: string };
   lastCycle: Cycle | null;
   cycles?: Cycle[];
+  /** Absent from servers older than strategies. */
+  strategies?: Strategies;
   links: { vault: string; ens: string | null; created: string | null };
 }
 
@@ -211,6 +300,10 @@ export const api = {
   prepare: (body: { network: Network; label: string; answers: Answers; team: AdvisorRole[]; tier: Tier; pace: Pace; capitalUsd: number; budgetUsd: number }) =>
     call<Prepared>("/api/prepare", { method: "POST", body: JSON.stringify(body) }),
   sync: () => call<{ name: string | null; vault: string; network: Network }[]>("/api/agents/sync", { method: "POST" }),
+  instruct: (name: string, body: { message: string; signature: string }) =>
+    call<InstructResult>(`/api/agents/${encodeURIComponent(name)}/instruct`, { method: "POST", body: JSON.stringify(body) }),
+  mcpKey: (name: string, body: { message: string; signature: string }) =>
+    call<McpKey>(`/api/agents/${encodeURIComponent(name)}/keys`, { method: "POST", body: JSON.stringify(body) }),
 };
 
 export const isLive = (v: Agent["live"]): v is LiveVault => !("error" in v);

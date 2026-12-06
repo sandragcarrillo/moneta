@@ -2,7 +2,6 @@
 pragma solidity ^0.8.26;
 
 import {BaseHook} from "@openzeppelin/uniswap-hooks/base/BaseHook.sol";
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
@@ -21,9 +20,11 @@ import {SwapParams, ModifyLiquidityParams} from "@uniswap/v4-core/src/types/Pool
 /// full-range liquidity committed to the pool pay a lower LP fee. The thesis: declared, auditable agent
 /// flow (DCA, rebalancing) is less toxic for LPs than anonymous flow, and an agent that is also an LP has
 /// skin in the game. The hook also enforces a per-agent price-impact guardrail inside the pool.
-/// @dev The "agent" is the address that calls PoolManager (the `sender` hooks receive). Moneta vaults
+/// @dev Open to any pool: whoever configures an unconfigured pool becomes its admin and is the only one who can
+/// change that pool's config afterwards, always inside the bounds below. There is no global owner.
+/// The "agent" is the address that calls PoolManager (the `sender` hooks receive). Moneta vaults
 /// unlock the PoolManager themselves, so `sender` is the vault that owns the ERC-8004 identity.
-contract MonetaHook is BaseHook, Ownable {
+contract MonetaHook is BaseHook {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
     using LPFeeLibrary for uint24;
@@ -55,15 +56,22 @@ contract MonetaHook is BaseHook, Ownable {
     /// @dev keccak256("moneta.hook.priceBefore")
     uint256 private constant PRICE_BEFORE_SLOT = 0x390177a363f84b73b69645da120c36e916589f05f4668876b3d808603b7a1135;
 
+    /// @notice Bounds every pool admin lives inside: at most a 10% LP fee, a 100% impact guardrail, 30 days of age.
+    uint24 public constant MAX_BASE_FEE = 100_000;
+    uint16 public constant MAX_IMPACT_BPS = 10_000;
+    uint32 public constant MAX_LIQUIDITY_AGE = 30 days;
+
     IERC721 public immutable identityRegistry;
 
     mapping(PoolId => PoolConfig) public poolConfig;
     mapping(PoolId => bool) public configured;
+    mapping(PoolId => address) public poolAdmin;
     mapping(address => AgentLink) public agentLink;
     mapping(address => uint16) public maxImpactBpsOf;
     mapping(PoolId => mapping(address => AgentStats)) public stats;
 
     event PoolConfigured(PoolId indexed poolId, PoolConfig config);
+    event PoolAdminSet(PoolId indexed poolId, address indexed admin);
     event AgentLinked(address indexed agent, uint256 indexed agentId);
     event MaxImpactSet(address indexed agent, uint16 maxImpactBps);
     event FeeApplied(PoolId indexed poolId, address indexed agent, uint256 agentId, uint24 fee);
@@ -75,12 +83,11 @@ contract MonetaHook is BaseHook, Ownable {
     error PoolNotConfigured();
     error MustBeDynamicFee();
     error InvalidConfig();
+    error NotPoolAdmin();
+    error WrongHook();
     error PriceImpactTooHigh(uint256 impactBps, uint256 maxImpactBps);
 
-    constructor(IPoolManager _poolManager, IERC721 _identityRegistry, address _owner)
-        BaseHook(_poolManager)
-        Ownable(_owner)
-    {
+    constructor(IPoolManager _poolManager, IERC721 _identityRegistry) BaseHook(_poolManager) {
         identityRegistry = _identityRegistry;
     }
 
@@ -103,14 +110,36 @@ contract MonetaHook is BaseHook, Ownable {
         });
     }
 
-    // ------------------------------------------------------------------ admin
+    // ------------------------------------------------------------------ pool admins
 
-    function setPoolConfig(PoolKey calldata key, PoolConfig calldata config) external onlyOwner {
-        if (config.baseFee > LPFeeLibrary.MAX_LP_FEE || config.minFee > config.baseFee) revert InvalidConfig();
+    /// @notice Configure a pool that uses this hook. The first caller for a pool becomes its admin; after that only the
+    /// admin can change it. Configure before initializing: the pool cannot be initialized without a config.
+    function setPoolConfig(PoolKey calldata key, PoolConfig calldata config) external {
+        if (address(key.hooks) != address(this)) revert WrongHook();
+        if (
+            config.baseFee > MAX_BASE_FEE || config.minFee > config.baseFee || config.defaultMaxImpactBps > MAX_IMPACT_BPS
+                || config.minLiquidityAge > MAX_LIQUIDITY_AGE
+        ) revert InvalidConfig();
         PoolId id = key.toId();
+        address admin = poolAdmin[id];
+        if (admin == address(0)) {
+            poolAdmin[id] = msg.sender;
+            emit PoolAdminSet(id, msg.sender);
+        } else if (admin != msg.sender) {
+            revert NotPoolAdmin();
+        }
         poolConfig[id] = config;
         configured[id] = true;
         emit PoolConfigured(id, config);
+    }
+
+    /// @notice Hand a pool's admin role to another address (a multisig, a DAO). address(0) is refused.
+    function setPoolAdmin(PoolKey calldata key, address newAdmin) external {
+        PoolId id = key.toId();
+        if (poolAdmin[id] != msg.sender) revert NotPoolAdmin();
+        if (newAdmin == address(0)) revert InvalidConfig();
+        poolAdmin[id] = newAdmin;
+        emit PoolAdminSet(id, newAdmin);
     }
 
     // ------------------------------------------------------------------ agents

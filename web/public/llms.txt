@@ -1,0 +1,17 @@
+# Moneta
+
+> Investor agents that work inside limits the owner sets on-chain. Answer five questions and Moneta builds a vault on Uniswap v4, hires a committee of AI advisors (paid per opinion over x402), gives the agent an ERC-8004 identity and an ENS name (name.moneta.eth), and runs it every 15 minutes on Ethereum Sepolia and Hedera testnet.
+
+- [Agents running now](https://moneta-six-teal.vercel.app/agents): every agent with its vault, team and last decision
+- [Create an agent](https://moneta-six-teal.vercel.app/create)
+- [API](https://moneta-api-production-e22249a2.up.railway.app/api/agents): JSON list of agents
+- [MCP server](https://moneta-api-production-e22249a2.up.railway.app/mcp): Streamable HTTP, add with `claude mcp add --transport http moneta https://moneta-api-production-e22249a2.up.railway.app/mcp`
+- [Source code](https://github.com/sandragcarrillo/moneta)
+
+## How it works
+
+- MonetaVault holds the owner's funds; the agent trades only allowed pools under a max per trade and a daily cap, and larger trades wait for the owner.
+- MonetaHook (Uniswap v4) prices each swap by the trader: agents with an ERC-8004 identity, volume and committed liquidity pay less, and an impact guardrail caps how far one agent can move the price. Any pool can use it with its own rules.
+- Six advisors give opinions, a Director decides, Risk can veto, code clamps the order to the owner's limits.
+- Every opinion is scored against the market six hours later and written as ERC-8004 feedback; advisors that keep losing are fired and replaced by a version that inherits the lessons.
+- Testnet only.
