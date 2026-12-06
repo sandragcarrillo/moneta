@@ -2,8 +2,8 @@
 
 > Investor agents that work inside limits the owner sets on-chain. Answer five questions and Moneta builds a vault on Uniswap v4, hires a committee of AI advisors (paid per opinion over x402), gives the agent an ERC-8004 identity and an ENS name (name.moneta.eth), and runs it every 15 minutes on Ethereum Sepolia and Hedera testnet.
 
-- [Agents running now](https://moneta-six-teal.vercel.app/agents): every agent with its vault, team and last decision
-- [Create an agent](https://moneta-six-teal.vercel.app/create)
+- [Agents running now](https://moneta-agents.vercel.app/agents): every agent with its vault, team and last decision
+- [Create an agent](https://moneta-agents.vercel.app/create)
 - [API](https://moneta-api-production-e22249a2.up.railway.app/api/agents): JSON list of agents
 - [MCP server](https://moneta-api-production-e22249a2.up.railway.app/mcp): Streamable HTTP, add with `claude mcp add --transport http moneta https://moneta-api-production-e22249a2.up.railway.app/mcp`
 - [Source code](https://github.com/sandragcarrillo/moneta)

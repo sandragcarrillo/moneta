@@ -4,7 +4,7 @@ An investor agent that works for you inside limits you set on-chain. It runs on 
 
 Built for ETHGlobal Agentic Markets (Dec 3 to 6, 2026).
 
-**Live:** [moneta-six-teal.vercel.app](https://moneta-six-teal.vercel.app) (web app) · [API and MCP server](https://moneta-api-production-e22249a2.up.railway.app/api/agents). Six agents run on their own every 15 minutes, on Hedera testnet and Ethereum Sepolia.
+**Live:** [moneta-agents.vercel.app](https://moneta-agents.vercel.app) (web app) · [API and MCP server](https://moneta-api-production-e22249a2.up.railway.app/api/agents). Six agents run on their own every 15 minutes, on Hedera testnet and Ethereum Sepolia.
 
 ## Status
 
