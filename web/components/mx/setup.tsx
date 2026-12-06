@@ -499,6 +499,12 @@ function Deposit({ network, team, tier, pace, answers, back }: { network: Networ
   const [label, setLabel] = useState("");
   const [capital, setCapital] = useState("1000");
   const [budget, setBudget] = useState("20");
+  // The budget starts at about a month of this team at this pace; the owner can put in any amount up to the cap.
+  const { data: est } = useQuery({ queryKey: ["estimate", network, team.members, tier, pace], queryFn: () => api.estimate(network, team.members, tier, pace), staleTime: 300_000 });
+  const touched = useRef(false);
+  useEffect(() => {
+    if (est && !touched.current) setBudget(String(Math.min(50, Math.max(5, Math.ceil(est.monthUsd)))));
+  }, [est]);
   const debounced = useDebounced(label);
   const labelOk = LABEL_RE.test(debounced) && label === debounced;
   const { data: nameCheck, isFetching: checking } = useQuery({ queryKey: ["name", debounced], queryFn: () => api.name(debounced), enabled: LABEL_RE.test(debounced) });
@@ -604,7 +610,18 @@ function Deposit({ network, team, tier, pace, answers, back }: { network: Networ
       </p>
 
       <Amount id="capital" label="Capital (invested)" value={capital} set={setCapital} disabled={busy} />
-      <Amount id="budget" label="Advisor budget" value={budget} set={setBudget} disabled={busy} note={budgetN > 50 ? "At most 50 mUSD." : undefined} />
+      <Amount
+        id="budget"
+        label="Advisor budget"
+        value={budget}
+        set={(v) => {
+          touched.current = true;
+          setBudget(v);
+        }}
+        disabled={busy}
+        note={budgetN > 50 ? "At most 50 mUSD." : undefined}
+        hint={est && budgetN > 0 && budgetN <= 50 ? lasts(est, budgetN) : undefined}
+      />
 
       {busy || err ? (
         <ol className="flex flex-col gap-2.5 py-1" aria-live="polite">
@@ -663,7 +680,15 @@ function Deposit({ network, team, tier, pace, answers, back }: { network: Networ
   );
 }
 
-function Amount({ id, label, value, set, disabled, note }: { id: string; label: string; value: string; set: (v: string) => void; disabled?: boolean; note?: string }) {
+/** How long the budget lasts at this team's measured cost and pace. Profit refills it, so this is the floor. */
+function lasts(e: Estimate, budget: number) {
+  const perDay = e.monthUsd / 30;
+  const days = perDay > 0 ? budget / perDay : Infinity;
+  const span = !Number.isFinite(days) ? "a long time" : days >= 60 ? `about ${Math.round(days / 30)} months` : `about ${Math.max(1, Math.round(days))} days`;
+  return `Your team costs about ${cents(e.perCycleUsd)} a cycle and runs about ${Math.round(e.cyclesPerMonth)} cycles a month at this pace, so ${money(budget)} mUSD lasts ${span}. Profit refills it, and what you do not use you can withdraw.`;
+}
+
+function Amount({ id, label, value, set, disabled, note, hint }: { id: string; label: string; value: string; set: (v: string) => void; disabled?: boolean; note?: string; hint?: string }) {
   return (
     <label htmlFor={id} className="mx-well mx-field block transition-colors">
       <span className="mx-lbl">{label}</span>
@@ -672,6 +697,7 @@ function Amount({ id, label, value, set, disabled, note }: { id: string; label: 
         <span className="mx-num text-[24px]">mUSD</span>
       </span>
       {note && <span className="mt-1 block text-[12.5px] text-mx-bad">{note}</span>}
+      {!note && hint && <span className="mt-1.5 block text-[12.5px] leading-normal text-mx-muted">{hint}</span>}
     </label>
   );
 }
