@@ -27,7 +27,7 @@ import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme as ExactHederaServer } from "@x402/hedera/exact/server";
 import { answerSeat, type SeatRequest } from "./committee.js";
 import { ExactEvmScheme as ExactEvmServer } from "@x402/evm/exact/server";
-import { readReputation, standing, MARKED, HORIZON_H, FIRE_BELOW, FIRE_WINDOW, REPUTATION_REGISTRY } from "./reputation.js";
+import { readReputation, standing, breakdown, judged, MARKED, HORIZON_H, FIRE_BELOW, FIRE_WINDOW, REPUTATION_REGISTRY } from "./reputation.js";
 import { ADVISORS_NAME } from "./ens/ens.js";
 import { FACILITATOR_URL, HBAR, SEATS, SEPOLIA_MUSD, SEPOLIA_X402, TIERS, X402_NETWORK, hbarUsd, seatPriceMusd, seatPriceTinybars, seatPriceUsd, sepoliaFacilitator, teamAccounts } from "./x402.js";
 
@@ -219,8 +219,9 @@ app.get("/api/advisors", (c) => {
         agentId: rec?.identities[String(st.version)] ?? null,
         average: st.average,
         opinions: st.opinions,
+        judged: breakdown(judged(rec, st.version)),
         recent: (rec?.marks ?? []).slice(-6).reverse().map((m) => ({ at: m.at, net: m.net, version: m.version, action: m.action, movePct: m.movePct, score: m.score, tx: m.tx ?? null })),
-        fired: (rec?.fired ?? []).map((f) => ({ version: f.version, agentId: f.agentId, at: f.at, average: f.average, opinions: f.opinions, postMortem: f.postMortem, lessons: f.lessons, successorAgentId: f.successorAgentId, ens: f.ens ?? null })),
+        fired: (rec?.fired ?? []).map((f) => ({ version: f.version, agentId: f.agentId, at: f.at, average: f.average, opinions: f.opinions, judged: breakdown(judged(rec, f.version)), postMortem: f.postMortem, lessons: f.lessons, successorAgentId: f.successorAgentId, ens: f.ens ?? null })),
       };
     }),
   });

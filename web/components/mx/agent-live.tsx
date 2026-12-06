@@ -6,7 +6,7 @@ import { useConnection, useEnsName } from "wagmi";
 import { sepolia } from "wagmi/chains";
 import { parseUnits } from "viem";
 import { ArrowUpRight } from "@phosphor-icons/react";
-import { api, isLive, type Agent, type Cycle, type LiveVault, type SeatRecord } from "@/lib/api";
+import { api, isLive, type Agent, type Cycle, type Judged, type LiveVault, type SeatRecord } from "@/lib/api";
 import { CHAIN_ID, erc20Abi, vaultAbi } from "@/lib/chain";
 import { read, reason, send } from "@/lib/tx";
 import { ago, short } from "@/lib/content";
@@ -138,13 +138,23 @@ function LiveSkeleton() {
   );
 }
 
+/** The daily caps reset at 00:00 UTC; say when that is for the owner and when the agent last traded. */
+function todaySub(a: Agent, v: LiveVault) {
+  const reset = new Date();
+  reset.setUTCHours(24, 0, 0, 0);
+  const at = reset.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const last = (a.cycles ?? []).find((c) => c.outcome === "executed" && (c.action === "buy" || c.action === "sell"));
+  const sold = v.today.sellsUsd > 0 ? `Sold $${money(v.today.sellsUsd)} of $${money(v.today.sellCapUsd)}` : `Last trade ${last ? dayOf(last.at) : "none yet"}`;
+  return `${sold} \u00b7 resets ${at}`;
+}
+
 function Stats({ a, v }: { a: Agent; v: LiveVault }) {
   const share = v.totalUsd > 0 ? v.assetUsd / v.totalUsd : 0;
   const team = a.team ? (teamOf(a.team.advisors)?.name ?? "Custom team") : "Team";
   const stats = [
     { k: "Capital", v: `${money(v.totalUsd, 2)} mUSD`, sub: `mUSD ${pctOf(1 - share)} · ${a.asset} ${pctOf(share)}` },
     { k: "Crypto band", v: a.policy ? band(a.policy.assetBand) : "—", sub: `${a.profile ? cap(a.profile) : "Profile"} · now ${pctOf(share)}` },
-    { k: "Daily cap used", v: `${money(v.today.buysUsd)} / ${money(v.today.buyCapUsd)}`, sub: `Buys · sells ${money(v.today.sellsUsd)} / ${money(v.today.sellCapUsd)} · resets 00:00 UTC` },
+    { k: "Bought today", v: `$${money(v.today.buysUsd)} of $${money(v.today.buyCapUsd)}`, sub: todaySub(a, v) },
     { k: "Advisor budget", v: `${money(v.budget.usd, 2)} mUSD`, sub: `${team} · paid per opinion over x402` },
   ];
   return (
@@ -214,8 +224,9 @@ function TeamRecord({ a }: { a: Agent }) {
         </Ext>
       </div>
       <p className="max-w-[62ch] text-[13px] leading-normal text-mx-muted">
-        Every call is marked by code against the market {data.horizonHours} hours later: a buy scores when the price rises, a sell when it falls, a hold sits at 50. An
-        advisor under {data.fireBelow} over its last {data.window} calls is fired and replaced by a new version that inherits the lessons.
+        Code checks every call against the price {data.horizonHours} hours later. Edge is how much better than doing nothing: 0 means it only said hold, below
+        0 its trades lost money, above 0 they made it. An advisor under {signed(data.fireBelow - 50)} over its last {data.window} calls is fired and replaced by a new
+        version that inherits the lessons.
       </p>
       <ul className="flex flex-col divide-y divide-mx-line">
         {seats.map((s) => (
@@ -226,9 +237,22 @@ function TeamRecord({ a }: { a: Agent }) {
   );
 }
 
+/** −43, 0, +24: a real minus sign, and a plus so a gain reads as one. */
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "0");
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+/** "6 trades, 0 right · held 1" */
+function judgedLine(j: Judged) {
+  if (!j.calls) return "No marked calls yet";
+  const trades = j.trades ? `${plural(j.trades, "trade")}, ${j.right} right` : "No trades";
+  return j.stayedOut ? `${trades} \u00b7 held ${j.stayedOut}` : trades;
+}
+
 function SeatRow({ s, bar }: { s: SeatRecord; bar: number }) {
   const name = ADV[s.seat as keyof typeof ADV]?.name ?? cap(s.seat);
-  const tone = s.average == null ? "bg-mx-edge" : s.average >= 50 ? "bg-mx-lime" : s.average >= bar ? "bg-mx-warn" : "bg-mx-bad";
+  const edge = s.judged.edge;
+  const fireAt = bar - 50;
+  const tone = edge == null || edge === 0 ? "bg-mx-soft" : edge > 0 ? "bg-mx-lime" : edge >= fireAt ? "bg-mx-warn" : "bg-mx-bad";
+  const text = edge == null ? "text-mx-muted" : edge > 0 ? "text-mx-lime" : edge < fireAt ? "text-mx-bad" : "text-mx-soft";
   return (
     <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-center gap-3">
@@ -242,14 +266,23 @@ function SeatRow({ s, bar }: { s: SeatRecord; bar: number }) {
             </Ext>
           </p>
           <div className="mt-1.5 flex items-center gap-2.5">
-            <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-mx-line" role="img" aria-label={s.average == null ? "No marked calls yet" : `${s.average} out of 100`}>
-              {s.average != null && <span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${Math.max(2, s.average)}%` }} />}
-              <span aria-hidden className="absolute inset-y-0 w-px bg-mx-soft/60" style={{ left: `${bar}%` }} />
+            <div
+              className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-mx-line"
+              role="img"
+              aria-label={edge == null ? "No marked calls yet" : `Edge ${edge} against doing nothing`}
+            >
+              {edge != null && edge !== 0 && (
+                <span
+                  className={`absolute inset-y-0 rounded-full ${tone}`}
+                  style={edge > 0 ? { left: "50%", width: `${edge}%` } : { left: `${50 + edge}%`, width: `${-edge}%` }}
+                />
+              )}
+              <span aria-hidden className="absolute inset-y-0 left-1/2 w-px bg-mx-soft/70" />
+              <span aria-hidden className="absolute inset-y-0 w-px bg-mx-bad/70" style={{ left: `${50 + fireAt}%` }} />
             </div>
-            <span className="mx-num w-[132px] shrink-0 text-right text-[12.5px] text-mx-soft">
-              {s.average == null ? "No marked calls yet" : `${s.average}/100 · ${s.opinions} call${s.opinions === 1 ? "" : "s"}`}
-            </span>
+            <span className={`mx-num w-[44px] shrink-0 text-right text-[14px] font-semibold ${text}`}>{edge == null ? "\u2013" : signed(edge)}</span>
           </div>
+          <p className="mt-1 text-[12.5px] text-mx-muted">{judgedLine(s.judged)}</p>
         </div>
       </div>
       {s.fired.map((f) => (
@@ -257,7 +290,7 @@ function SeatRow({ s, bar }: { s: SeatRecord; bar: number }) {
           <summary className="flex cursor-pointer list-none items-center gap-2 text-mx-soft marker:hidden">
             <span className={pillClass("bad")}>Fired</span>
             <span>
-              v{f.version} on {dayOf(f.at)}, {f.average}/100 over {f.opinions} calls
+              v{f.version} on {dayOf(f.at)}: edge {signed(f.judged.edge ?? f.average - 50)}, {judgedLine(f.judged).toLowerCase()}
             </span>
             <span className="ml-auto text-mx-muted transition-transform group-open:rotate-90" aria-hidden>
               ›

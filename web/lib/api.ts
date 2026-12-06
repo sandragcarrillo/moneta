@@ -173,6 +173,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One seat's record: opinions marked against the market hours later, its version and the versions fired before it. */
+export interface Judged {
+  calls: number;
+  trades: number;
+  right: number;
+  stayedOut: number;
+  /** Average score minus 50: 0 is the same as doing nothing, below 0 the trades lost. */
+  edge: number | null;
+}
 export interface SeatRecord {
   seat: string;
   ens: string;
@@ -180,8 +188,9 @@ export interface SeatRecord {
   agentId: number | null;
   average: number | null;
   opinions: number;
+  judged: Judged;
   recent: { at: string; net: Network; version: number; action: string; movePct: number; score: number; tx: string | null }[];
-  fired: { version: number; agentId: number | null; at: string; average: number; opinions: number; postMortem: string; lessons: string; successorAgentId: number | null; ens: string | null }[];
+  fired: { version: number; agentId: number | null; at: string; average: number; opinions: number; judged: Judged; postMortem: string; lessons: string; successorAgentId: number | null; ens: string | null }[];
 }
 export interface Advisors {
   horizonHours: number;

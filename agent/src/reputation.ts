@@ -110,6 +110,25 @@ const KNOWN = new Set(["buy", "sell", "add_liquidity", "remove_liquidity", "hold
 /** The first prototype named trades buy_hbar and sell_hbar; anything else unknown is not marked. */
 const normalize = (a: string) => a.replace(/_(hbar|eth)$/, "");
 
+/**
+ * How a run of calls reads to an owner. Edge is the average score minus 50: 0 is the same as doing nothing (a seat
+ * that only says hold), below 0 its trades lost, above 0 they made money. Same window and arithmetic as the fire rule.
+ */
+export function breakdown(marks: Mark[]) {
+  const trades = marks.filter((m) => normalize(m.action) !== "hold");
+  const avg = marks.length ? marks.reduce((a, m) => a + m.score, 0) / marks.length : null;
+  return {
+    calls: marks.length,
+    trades: trades.length,
+    right: trades.filter((m) => m.score > 50).length,
+    stayedOut: marks.length - trades.length,
+    edge: avg == null ? null : Math.round(avg - 50),
+  };
+}
+
+/** The marks a version was judged on: its last FIRE_WINDOW. */
+export const judged = (r: SeatRecord | undefined, version: number) => (r?.marks ?? []).filter((m) => m.version === version).slice(-FIRE_WINDOW);
+
 /** Average of the last FIRE_WINDOW marks of the seat's current version. */
 export function standing(r: SeatRecord | undefined) {
   if (!r) return { version: 1, average: null as number | null, opinions: 0 };
